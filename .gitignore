@@ -1,0 +1,10 @@
+# build output and local copies of the upstream repos
+out/
+repos/
+*.zip
+linuxkeyboard/target/
+pkgbuilds/*/src/
+pkgbuilds/*/pkg/
+pkgbuilds/*/*.pkg.tar.zst
+pkgbuilds/*/linux-*.tar.xz
+pkgbuilds/firmware-tb321fu/*.tar.gz

@@ -1,0 +1,2 @@
+# LinuxKeyboard sends its keys through /dev/uinput: give the logged-in user access.
+KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"

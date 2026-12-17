@@ -1,0 +1,32 @@
+# Lenovo TB321FU proprietary firmware (ADSP/CDSP, GPU zap, VPU, touch, speaker
+# amp, Wi-Fi board data) and the Sensor Core configuration, as packaged for
+# Armada: https://github.com/enij90/firmware-lenovo-tb321fu
+# Version and checksum follow armada-tb321fu build_files/tb321fu-firmware.env.
+
+pkgname=firmware-tb321fu
+pkgver=2026.10.15
+pkgrel=1
+pkgdesc='Proprietary firmware and sensor configuration for the Lenovo Legion Y700 2025 (TB321FU)'
+arch=(any)
+url='https://github.com/enij90/firmware-lenovo-tb321fu'
+license=(LicenseRef-proprietary)
+options=(!strip)
+source=("https://github.com/enij90/firmware-lenovo-tb321fu/releases/download/v${pkgver}/firmware-lenovo-tb321fu-${pkgver}.tar.gz")
+sha256sums=('951b797a2372abbccb8c5b930de6d34f7e79ad17f893ab2a1975459613c4ea7f')
+noextract=("firmware-lenovo-tb321fu-${pkgver}.tar.gz")
+
+package() {
+  local stage="$srcdir/stage"
+  rm -rf "$stage"
+  mkdir -p "$stage"
+  tar -xzf "$srcdir/firmware-lenovo-tb321fu-${pkgver}.tar.gz" -C "$stage" --no-same-owner \
+    usr/lib/firmware usr/share/qcom
+
+  # The kernel looks in firmware/updates first: installing there overrides
+  # linux-firmware-* without pacman file conflicts.
+  install -d "$pkgdir/usr/lib/firmware/updates" "$pkgdir/usr/share"
+  cp -a "$stage/usr/lib/firmware/." "$pkgdir/usr/lib/firmware/updates/"
+  cp -a "$stage/usr/share/qcom" "$pkgdir/usr/share/"
+  find "$pkgdir" -type d -exec chmod 755 {} +
+  find "$pkgdir" -type f -exec chmod 644 {} +
+}

@@ -1,0 +1,17 @@
+# Applied after armada-kernel.config.overrides. Only what Arch Linux ARM,
+# mkinitcpio and a Hyprland/KDE desktop need beyond the Armada config.
+
+# /proc/config.gz, to compare against Armada on the device
+CONFIG_IKCONFIG=y
+CONFIG_IKCONFIG_PROC=y
+
+# mkinitcpio initramfs (zstd is its default compression)
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_ZSTD=y
+
+# Root filesystem on userdata: ext4 (ALARM image) built in; btrfs stays a module
+CONFIG_EXT4_FS=y
+
+# Input for the compositor, the virtual keyboard and the stylus
+CONFIG_INPUT_EVDEV=y
+CONFIG_INPUT_UINPUT=y

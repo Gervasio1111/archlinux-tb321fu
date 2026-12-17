@@ -1,0 +1,215 @@
+# Kernel for the Lenovo Legion Y700 2025 / Legion Tab Gen 3 (TB321FU, SM8650).
+# Source tree, patch series, config fragment and DTS come from armada-tb321fu
+# (packages/kernel); refresh them with ./sync-from-armada.sh.
+# Build natively on aarch64 (e.g. a GitHub ubuntu-24.04-arm runner with an
+# Arch Linux ARM container, or on the tablet itself).
+
+pkgbase=linux-tb321fu
+pkgname=("$pkgbase" "$pkgbase-headers")
+pkgver=7.2.6
+pkgrel=1
+pkgdesc='Linux for the Lenovo Legion Y700 2025 (TB321FU), with the Armada patch series'
+url='https://github.com/enij90/armada-tb321fu'
+arch=(aarch64)
+license=(GPL-2.0-only)
+makedepends=(bc cpio gettext libelf pahole perl python tar xz zstd dtc)
+options=(!debug !strip)
+
+_srcname=linux-$pkgver
+_linux_sha256='039aef84f2b0994aeda3f4fcfc3d02ec9d7a9bbb9020ea264c43f446c860f606'
+_armada_src_sha256='aa44ef59746841b900c28621f0b8d1a511bc5885cf9a74a41ba0a96137ce9501'
+_dtbs=(sm8650-lenovo-tb321fu sm8650-lenovo-tb321fu-csot)
+
+source=(
+  "https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/$_srcname.tar.xz"
+  armada-kernel-src.tar.gz
+  config.local
+  tb321fu-boot-sync
+  tb321fu-boot.conf
+  95-tb321fu-boot-sync.hook
+)
+sha256sums=("$_linux_sha256"
+            "$_armada_src_sha256"
+            SKIP
+            SKIP
+            SKIP
+            SKIP)
+
+export KBUILD_BUILD_HOST=archlinuxarm
+export KBUILD_BUILD_USER=$pkgbase
+export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+
+prepare() {
+  cd $_srcname
+  local armada="$srcdir/armada-kernel"
+
+  echo "Setting version..."
+  echo "-$pkgrel" > localversion.10-pkgrel
+  echo "${pkgbase#linux}" > localversion.20-pkgname
+
+  # Same rules as armada's build-kernel.sh: apply in series order and refuse a
+  # patch whose hunks GNU patch only partly parsed.
+  echo "Applying the Armada patch series..."
+  local line p log expected applied n=0
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    line="${line## }"
+    line="${line%% *}"
+    [[ -z $line ]] && continue
+    p="$armada/patches/$line"
+    [[ -f $p ]] || { error "series lists $line, not in patches/"; return 1; }
+    log=$(mktemp)
+    expected=$(grep -c '^@@ ' "$p" || true)
+    if ! patch -p1 --batch --forward -F0 --dry-run --verbose < "$p" > "$log" 2>&1; then
+      cat "$log"; rm -f "$log"
+      error "$line does not apply to $_srcname"; return 1
+    fi
+    applied=$(grep -c '^Hunk #[0-9].*succeeded' "$log" || true)
+    rm -f "$log"
+    if (( applied != expected )); then
+      error "$line: only $applied of $expected hunks parsed"; return 1
+    fi
+    patch -p1 --batch --forward -F0 --no-backup-if-mismatch --quiet < "$p"
+    n=$((n + 1))
+  done < "$armada/patches/series"
+  echo "  $n patches applied"
+
+  echo "Adding the TB321FU device trees..."
+  local qcom=arch/arm64/boot/dts/qcom dtb
+  cp "$armada"/dts/sm8650-lenovo-tb321fu*.dts "$qcom/"
+  {
+    echo
+    echo "# linux-tb321fu DTBs"
+    for dtb in "${_dtbs[@]}"; do
+      echo "dtb-\$(CONFIG_ARCH_QCOM) += $dtb.dtb"
+    done
+  } >> "$qcom/Makefile"
+
+  echo "Generating .config (defconfig + Armada overrides + config.local)..."
+  make defconfig >/dev/null
+  local frag
+  frag=$(mktemp)
+  # kconfig cannot parse trailing comments on assignments.
+  sed -E '/^[[:space:]]*CONFIG_[A-Z0-9_]+=/ s/[[:space:]]*#.*$//' \
+    "$armada/config/armada-kernel.config.overrides" "$srcdir/config.local" > "$frag"
+  ARCH=arm64 bash scripts/kconfig/merge_config.sh .config "$frag"
+
+  # A dependency can silently demote =y to =m or drop it: fail instead.
+  local req sym bad=0
+  while IFS= read -r req; do
+    case $req in
+      CONFIG_*=y)
+        sym=${req%%=*}
+        if ! grep -qx "$sym=y" .config; then
+          echo "  $req not kept: $(grep -E "^$sym=" .config || echo 'not set')"
+          bad=1
+        fi
+        ;;
+    esac
+  done < "$frag"
+  rm -f "$frag"
+  (( bad == 0 )) || { error "requested built-in options lost to Kconfig dependencies"; return 1; }
+
+  make -s kernelrelease > version
+  echo "Prepared $pkgbase version $(<version)"
+}
+
+build() {
+  cd $_srcname
+  local dtb targets=()
+  for dtb in "${_dtbs[@]}"; do targets+=("qcom/$dtb.dtb"); done
+  make Image modules "${targets[@]}"
+}
+
+_package() {
+  pkgdesc="The $pkgdesc kernel and modules"
+  depends=(coreutils kmod mkinitcpio util-linux dosfstools)
+  optdepends=('firmware-tb321fu: TB321FU GPU, DSP, touch and Wi-Fi firmware'
+              'linux-firmware-qcom: Wi-Fi and Bluetooth firmware')
+  provides=(KSMBD-MODULE WIREGUARD-MODULE)
+  backup=(etc/tb321fu/boot.conf)
+
+  cd $_srcname
+  local kernver="$(<version)"
+  local modulesdir="$pkgdir/usr/lib/modules/$kernver"
+
+  echo "Installing boot image and DTBs..."
+  # mkinitcpio's pacman hook copies vmlinuz to /boot/vmlinuz-$pkgbase and
+  # builds /boot/initramfs-$pkgbase.img from this pkgbase file.
+  install -Dm644 arch/arm64/boot/Image "$modulesdir/vmlinuz"
+  echo "$pkgbase" | install -Dm644 /dev/stdin "$modulesdir/pkgbase"
+  local dtb
+  for dtb in "${_dtbs[@]}"; do
+    install -Dm644 "arch/arm64/boot/dts/qcom/$dtb.dtb" "$modulesdir/dtb/qcom/$dtb.dtb"
+  done
+
+  echo "Installing modules..."
+  ZSTD_CLEVEL=19 make INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 \
+    DEPMOD=/doesnt/exist modules_install
+  rm -f "$modulesdir"/{source,build}
+
+  echo "Installing the GRUB FAT sync..."
+  install -Dm755 "$srcdir/tb321fu-boot-sync" "$pkgdir/usr/bin/tb321fu-boot-sync"
+  install -Dm644 "$srcdir/tb321fu-boot.conf" "$pkgdir/etc/tb321fu/boot.conf"
+  install -Dm644 "$srcdir/95-tb321fu-boot-sync.hook" \
+    "$pkgdir/usr/share/libalpm/hooks/95-tb321fu-boot-sync.hook"
+  install -Dm644 "$srcdir/armada-kernel/SOURCE" "$modulesdir/armada-source"
+}
+
+_package-headers() {
+  pkgdesc="Headers and scripts for building modules for the $pkgdesc kernel"
+  depends=(pahole)
+
+  cd $_srcname
+  local builddir="$pkgdir/usr/lib/modules/$(<version)/build"
+
+  echo "Installing build files..."
+  install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map \
+    localversion.* version vmlinux
+  install -Dt "$builddir/kernel" -m644 kernel/Makefile
+  install -Dt "$builddir/arch/arm64" -m644 arch/arm64/Makefile
+  cp -t "$builddir" -a scripts
+
+  echo "Installing headers..."
+  cp -t "$builddir" -a include
+  cp -t "$builddir/arch/arm64" -a arch/arm64/include
+  install -Dt "$builddir/arch/arm64/kernel" -m644 arch/arm64/kernel/asm-offsets.s
+  mkdir -p "$builddir/arch/arm"
+  cp -t "$builddir/arch/arm" -a arch/arm/include
+  install -Dt "$builddir/drivers/md" -m644 drivers/md/*.h
+  install -Dt "$builddir/net/mac80211" -m644 net/mac80211/*.h
+
+  echo "Installing KConfig files..."
+  find . -name 'Kconfig*' -exec install -Dm644 {} "$builddir/{}" \;
+
+  echo "Removing unneeded architectures..."
+  local a
+  for a in "$builddir"/arch/*/; do
+    case $(basename "$a") in arm|arm64) continue ;; esac
+    rm -r "$a"
+  done
+
+  echo "Removing broken symlinks and loose objects..."
+  find -L "$builddir" -type l -delete
+  find "$builddir" -type f -name '*.o' -delete
+
+  echo "Stripping build tools..."
+  local file
+  while read -rd '' file; do
+    case "$(file -Sib "$file")" in
+      application/x-sharedlib\;*) strip -v --strip-unneeded "$file" ;;
+      application/x-executable\;*|application/x-pie-executable\;*) strip -v --strip-all "$file" ;;
+    esac
+  done < <(find "$builddir" -type f -perm -u+x ! -name vmlinux -print0)
+  strip -v --strip-debug "$builddir/vmlinux"
+
+  mkdir -p "$pkgdir/usr/src"
+  ln -sr "$builddir" "$pkgdir/usr/src/$pkgbase"
+}
+
+for _p in "${pkgname[@]}"; do
+  eval "package_$_p() {
+    $(declare -f "_package${_p#$pkgbase}")
+    _package${_p#$pkgbase}
+  }"
+done
