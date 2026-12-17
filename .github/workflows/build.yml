@@ -135,12 +135,17 @@ jobs:
 
       - name: Build super.img and fetch boot.img
         if: inputs.build_images
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$IN_ARMADA_RELEASE" = latest ]; then
-            base="https://github.com/$ARMADA_REPO/releases/latest/download"
-          else
-            base="https://github.com/$ARMADA_REPO/releases/download/$IN_ARMADA_RELEASE"
+          # Armada publishes only pre-releases, which releases/latest skips.
+          tag="$IN_ARMADA_RELEASE"
+          if [ "$tag" = latest ]; then
+            tag=$(gh release list -R "$ARMADA_REPO" --limit 1 --exclude-drafts --json tagName --jq '.[0].tagName')
           fi
+          echo "Armada release: $tag"
+          echo "ARMADA_TAG=$tag" >> "$GITHUB_ENV"
+          base="https://github.com/$ARMADA_REPO/releases/download/$tag"
           mkdir -p out/images
           curl -fL --retry 3 -o out/images/boot.img "$base/boot.img"
           sudo bash scripts/ci/build-super-image.sh "$base/super.img" out/rootfs/boot-export out/images/super.img
@@ -178,7 +183,7 @@ jobs:
               fastboot -S 700M flash userdata userdata.simg
               fastboot reboot
 
-          boot.img is Armada's UEFI loader ($IN_ARMADA_RELEASE). User: $IN_USER_NAME (change the password after the first login). SSH is on.
+          boot.img is Armada's UEFI loader ($ARMADA_TAG). User: $IN_USER_NAME (change the password after the first login). SSH is on.
           GRUB offers the BOE and CSOT panel entries.${missing}
           EOF
           gh release create "$tag" --title "TB321FU Arch Linux ARM $tag" --notes-file "$RUNNER_TEMP/notes.md" --prerelease
