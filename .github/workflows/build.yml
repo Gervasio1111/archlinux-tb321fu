@@ -53,7 +53,7 @@ env:
     mesa vulkan-freedreno vulkan-tools mesa-utils
     pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
     bluez bluez-utils power-profiles-daemon iio-sensor-proxy
-    hyprland xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
+    hyprland hyprpm xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
     waybar kitty fuzzel mako libnotify jq lua wl-clipboard grim slurp brightnessctl
     plasma-desktop plasma-nm plasma-pa konsole dolphin kscreen
     sddm qt6-virtualkeyboard plasma-keyboard
