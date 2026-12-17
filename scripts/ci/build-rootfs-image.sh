@@ -19,7 +19,7 @@
 #   DEFAULT_USER_PASSWORD default: alarm
 #   ROOT_PASSWORD       empty (default) locks the root account
 #   TZ_REGION           default: Europe/Lisbon
-#   LANG_NAME           default: pt_PT.UTF-8
+#   LANG_NAME           default: en_US.UTF-8
 #   LOCALES             default: en_US.UTF-8 UTF-8 + pt_PT.UTF-8 UTF-8
 #   KEYMAP / XKB_LAYOUT default: pt-latin1 / pt
 #   PACKAGE_LIST        packages to install (missing ones are reported and skipped)
@@ -50,7 +50,7 @@ DEFAULT_USER_NAME=${DEFAULT_USER_NAME:-alarm}
 DEFAULT_USER_PASSWORD=${DEFAULT_USER_PASSWORD:-alarm}
 ROOT_PASSWORD=${ROOT_PASSWORD:-}
 TZ_REGION=${TZ_REGION:-Europe/Lisbon}
-LANG_NAME=${LANG_NAME:-pt_PT.UTF-8}
+LANG_NAME=${LANG_NAME:-en_US.UTF-8}
 LOCALES=${LOCALES:-$'en_US.UTF-8 UTF-8\npt_PT.UTF-8 UTF-8'}
 KEYMAP=${KEYMAP:-pt-latin1}
 XKB_LAYOUT=${XKB_LAYOUT:-pt}
@@ -168,24 +168,74 @@ cat > /etc/fstab <<'EOF'
 PARTLABEL=userdata  /  ext4  rw,noatime,x-systemd.growfs  0 1
 EOF
 
-# SDDM: Wayland greeter (kwin) with Qt's on-screen keyboard, since the tablet
-# has no keyboard: the Breeze theme shows it from its "Virtual Keyboard" button.
+# SDDM: Wayland greeter (kwin) in landscape, with KWin's on-screen keyboard
+# (plasma-keyboard, as Armada's Plasma session uses), since the tablet has no
+# keyboard. InputMethod= is cleared: SDDM's default, qtvirtualkeyboard, kept
+# closing and reopening under KWin.
 if pacman -Q sddm >/dev/null 2>&1; then
-  pacman -Q qt6-virtualkeyboard >/dev/null 2>&1 ||
-    echo "WARNING: qt6-virtualkeyboard missing, the login screen has no on-screen keyboard" >> /root/MISSING-PACKAGES.txt
+  pacman -Q plasma-keyboard >/dev/null 2>&1 ||
+    echo "WARNING: plasma-keyboard missing, the login screen has no on-screen keyboard" >> /root/MISSING-PACKAGES.txt
   mkdir -p /etc/sddm.conf.d
   cat > /etc/sddm.conf.d/10-tb321fu.conf <<'EOF'
 [General]
 DisplayServer=wayland
-InputMethod=qtvirtualkeyboard
-GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell,QT_IM_MODULE=qtvirtualkeyboard
+InputMethod=
+GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
 
 [Wayland]
-CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1 --inputmethod /usr/bin/plasma-keyboard
 
 [Theme]
 Current=breeze
 EOF
+  # The panel is portrait (1600x2560): turn the greeter's screen to landscape,
+  # the same way as Hyprland's transform 3. KWin reads this from the sddm
+  # user's config (home /var/lib/sddm); the panel has no EDID, so it is matched
+  # by connector name.
+  sddm_home=$(getent passwd sddm | cut -d: -f6)
+  sddm_home=${sddm_home:-/var/lib/sddm}
+  mkdir -p "$sddm_home/.config"
+  cat > "$sddm_home/.config/kwinoutputconfig.json" <<'EOF'
+[
+    {
+        "name": "outputs",
+        "data": [
+            {
+                "connectorName": "DSI-1",
+                "edidHash": "",
+                "edidIdentifier": "",
+                "scale": 1.5,
+                "transform": "Rotated270"
+            }
+        ]
+    },
+    {
+        "name": "setups",
+        "data": [
+            {
+                "lidClosed": false,
+                "outputs": [
+                    {
+                        "enabled": true,
+                        "outputIndex": 0,
+                        "position": {
+                            "x": 0,
+                            "y": 0
+                        },
+                        "priority": 0
+                    }
+                ]
+            }
+        ]
+    }
+]
+EOF
+  cat > "$sddm_home/.config/kwinrc" <<'EOF'
+[Wayland]
+InputMethod[$e]=/usr/bin/plasma-keyboard
+VirtualKeyboardEnabled=true
+EOF
+  chown -R sddm:sddm "$sddm_home/.config"
 fi
 
 # On the device the tb321fu repository comes from the GitHub release, or is left out.
