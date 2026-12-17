@@ -168,16 +168,23 @@ cat > /etc/fstab <<'EOF'
 PARTLABEL=userdata  /  ext4  rw,noatime,x-systemd.growfs  0 1
 EOF
 
-# SDDM: Wayland greeter (kwin) with an on-screen keyboard (maliit), since the tablet has no keyboard.
+# SDDM: Wayland greeter (kwin) with Qt's on-screen keyboard, since the tablet
+# has no keyboard: the Breeze theme shows it from its "Virtual Keyboard" button.
 if pacman -Q sddm >/dev/null 2>&1; then
+  pacman -Q qt6-virtualkeyboard >/dev/null 2>&1 ||
+    echo "WARNING: qt6-virtualkeyboard missing, the login screen has no on-screen keyboard" >> /root/MISSING-PACKAGES.txt
   mkdir -p /etc/sddm.conf.d
   cat > /etc/sddm.conf.d/10-tb321fu.conf <<'EOF'
 [General]
 DisplayServer=wayland
-GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+InputMethod=qtvirtualkeyboard
+GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell,QT_IM_MODULE=qtvirtualkeyboard
 
 [Wayland]
-CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1 --inputmethod maliit-keyboard
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
+
+[Theme]
+Current=breeze
 EOF
 fi
 

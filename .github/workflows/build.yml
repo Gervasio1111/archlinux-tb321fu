@@ -56,7 +56,7 @@ env:
     hyprland xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
     waybar kitty fuzzel mako libnotify jq wl-clipboard grim slurp brightnessctl
     plasma-desktop plasma-nm plasma-pa konsole dolphin kscreen
-    sddm maliit-keyboard
+    sddm qt6-virtualkeyboard plasma-keyboard
     xournalpp firefox
     noto-fonts noto-fonts-emoji ttf-dejavu
   IMAGE_SERVICES: NetworkManager sshd bluetooth sddm power-profiles-daemon
