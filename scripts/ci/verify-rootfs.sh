@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Runs INSIDE the finished rootfs (chroot), at the end of build-rootfs-image.sh.
+# Fails the build on what would otherwise only show up on the tablet: missing
+# boot files, services that are not enabled, configs the installed programs
+# reject or ignore, commands the configs call that are not installed.
+#
+# Environment: DEFAULT_USER_NAME, ENABLE_SERVICES, OVERLAY_UNITS (unit names).
+set -uo pipefail
+
+user=${DEFAULT_USER_NAME:-alarm}
+home=$(getent passwd "$user" | cut -d: -f6)
+errors=0 warnings=0
+err()  { echo "VERIFY ERROR: $*"; errors=$((errors + 1)); }
+warn() { echo "VERIFY WARNING: $*"; warnings=$((warnings + 1)); }
+ok()   { echo "verify ok: $*"; }
+need_cmd() { command -v "$1" >/dev/null 2>&1 || err "$2 calls '$1', which is not installed"; }
+
+# --- Boot: kernel, initramfs, modules, DTBs, firmware --------------------------
+kver=""
+for d in /usr/lib/modules/*/; do
+    [ "$(cat "${d}pkgbase" 2>/dev/null)" = linux-tb321fu ] && kver=$(basename "$d")
+done
+if [ -z "$kver" ]; then
+    err "no kernel with pkgbase linux-tb321fu in /usr/lib/modules"
+else
+    ok "kernel $kver"
+    for f in /boot/vmlinuz-linux-tb321fu /boot/initramfs-linux-tb321fu.img \
+             "/usr/lib/modules/$kver/dtb/qcom/sm8650-lenovo-tb321fu.dtb" \
+             "/usr/lib/modules/$kver/dtb/qcom/sm8650-lenovo-tb321fu-csot.dtb" \
+             "/usr/lib/modules/$kver/modules.dep"; do
+        [ -s "$f" ] || err "missing or empty: $f"
+    done
+fi
+ls /boot/Image* /boot/initramfs-linux.img >/dev/null 2>&1 && warn "leftover generic kernel files in /boot"
+[ -d /usr/lib/firmware/updates/qcom ] || err "firmware-tb321fu not installed (/usr/lib/firmware/updates/qcom)"
+grep -q 'PARTLABEL=userdata' /etc/fstab || err "/etc/fstab does not mount PARTLABEL=userdata"
+
+# --- Services -------------------------------------------------------------------
+for s in $ENABLE_SERVICES ${OVERLAY_UNITS:-}; do
+    if systemctl is-enabled "$s" >/dev/null 2>&1; then ok "enabled $s"
+    else err "service not enabled: $s"; fi
+done
+for u in /etc/systemd/system/*.service; do
+    [ -e "$u" ] || continue
+    for exe in $(sed -n 's/^ExecStart=-\{0,1\}\([^ ]*\).*/\1/p' "$u"); do
+        [ -x "$exe" ] || err "$(basename "$u"): ExecStart $exe is not an executable file"
+    done
+done
+
+# --- Locale ---------------------------------------------------------------------
+lang=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null)
+norm=$(echo "$lang" | sed 's/UTF-8/utf8/I')
+locale -a 2>/dev/null | grep -qix "$norm" || err "LANG=$lang is not generated (locale -a)"
+
+# --- User -----------------------------------------------------------------------
+[ -n "$home" ] && [ -d "$home" ] || err "user $user has no home"
+if [ -n "$home" ] && [ -d "$home/.config" ]; then
+    bad=$(find "$home" ! -user "$user" | head -3)
+    [ -z "$bad" ] || err "files in $home not owned by $user: $bad"
+fi
+
+# --- SDDM -----------------------------------------------------------------------
+if [ -d /etc/sddm.conf.d ]; then
+    theme=$(sed -n 's/^Current=//p' /etc/sddm.conf.d/*.conf | tail -1)
+    [ -z "$theme" ] || [ -f "/usr/share/sddm/themes/$theme/metadata.desktop" ] ||
+        err "SDDM theme '$theme' is not installed"
+    for exe in $(grep -ohE '(^|[ =])/usr/[^ ]+' /etc/sddm.conf.d/*.conf | tr -d ' ='); do
+        [ -x "$exe" ] || err "SDDM config calls $exe, which does not exist"
+    done
+    comp=$(sed -n 's/^CompositorCommand=\([^ ]*\).*/\1/p' /etc/sddm.conf.d/*.conf | tail -1)
+    [ -z "$comp" ] || need_cmd "$comp" "SDDM CompositorCommand"
+    for j in "$(getent passwd sddm | cut -d: -f6)"/.config/*.json; do
+        [ -e "$j" ] || continue
+        warn "greeter has $(basename "$j"): a hand-written kwinoutputconfig.json once left the screen black"
+    done
+fi
+
+# --- Hyprland -------------------------------------------------------------------
+if command -v Hyprland >/dev/null 2>&1; then
+    conf=$home/.config/hypr
+    if [ -f /usr/share/hypr/hyprland.lua ]; then
+        [ -f "$conf/hyprland.lua" ] || err "Hyprland reads hyprland.lua, but $conf/hyprland.lua is missing"
+        [ -f "$conf/hyprland.conf" ] && err "$conf/hyprland.conf would be ignored: this Hyprland uses hyprland.lua"
+        if command -v luac >/dev/null 2>&1 && [ -f "$conf/hyprland.lua" ]; then
+            luac -p "$conf/hyprland.lua" && ok "hyprland.lua syntax" || err "hyprland.lua has a Lua syntax error"
+        fi
+    fi
+    # Hyprland's own checker, if this version has it.
+    if Hyprland --help 2>&1 | grep -q -- '--verify-config'; then
+        cfg=$conf/hyprland.lua; [ -f "$cfg" ] || cfg=$conf/hyprland.conf
+        out=$(HOME="$home" XDG_RUNTIME_DIR=/tmp timeout 60 Hyprland --verify-config --config "$cfg" 2>&1)
+        rc=$?
+        echo "$out" | tail -20 | sed 's/^/  hyprland: /'
+        if [ $rc -eq 0 ] && ! echo "$out" | grep -qiE 'error|failed'; then
+            ok "Hyprland --verify-config"
+        elif echo "$out" | grep -qiE '\.lua:[0-9]+|hyprland\.lua|config (error|option)|attempt to|unknown|invalid'; then
+            err "Hyprland --verify-config rejected $cfg"
+        else
+            # Could not run in the chroot (no GPU/session): not a config error.
+            warn "Hyprland --verify-config did not run cleanly here (rc=$rc); see the lines above"
+        fi
+    else
+        warn "this Hyprland has no --verify-config; config only syntax-checked"
+    fi
+    # Commands the session starts or binds.
+    for c in waybar hypridle hyprpm hyprctl kitty fuzzel linuxkeyboard brightnessctl wpctl notify-send jq; do
+        grep -rqw "$c" "$conf" "$home/.config/waybar" /usr/local/bin 2>/dev/null && need_cmd "$c" "the Hyprland session"
+    done
+fi
+
+echo "verify: $errors error(s), $warnings warning(s)"
+[ "$errors" -eq 0 ]
