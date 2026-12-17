@@ -1,0 +1,6 @@
+From armada-tb321fu system_files (usr/libexec/tb321fu), unchanged except paths:
+  ucsi-rebind           re-binds UCSI once the ADSP runs: without it the USB-C
+                        ports get no role and no VBUS (keyboards, adapters dead)
+  usb-host              keeps the controller in host mode for the short-side port
+  mark-boot-successful  marks the booted A/B slot successful; the ABL drops a
+                        slot after 7 unconfirmed boots

@@ -1,0 +1,11 @@
+[Unit]
+Description=Lenovo TB321FU: mark the booted A/B slot successful (ABL gives up after 7 unconfirmed boots)
+ConditionFirmware=device-tree-compatible(lenovo,tb321fu)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/tb321fu/mark-boot-successful
+
+[Install]
+WantedBy=multi-user.target

@@ -49,7 +49,7 @@ env:
     linux-firmware-qcom linux-firmware-atheros
     base-devel git cmake meson cpio
     sudo networkmanager openssh nano vim less man-db bash-completion
-    dosfstools e2fsprogs btrfs-progs usbutils pciutils
+    dosfstools e2fsprogs btrfs-progs gptfdisk usbutils pciutils
     mesa vulkan-freedreno vulkan-tools mesa-utils
     pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
     bluez bluez-utils power-profiles-daemon iio-sensor-proxy
