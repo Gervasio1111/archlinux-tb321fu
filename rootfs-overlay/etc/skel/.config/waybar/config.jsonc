@@ -11,7 +11,7 @@
     "custom/launcher": { "format": "  ", "on-click": "fuzzel", "tooltip-format": "Applications" },
     "custom/keyboard": { "format": " ⌨ ", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
     "custom/rotate":   { "format": " ⟳ ", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
-    "custom/close":    { "format": " ✕ ", "on-click": "hyprctl dispatch killactive", "tooltip-format": "Close window" },
+    "custom/close":    { "format": " ✕ ", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
 
     "hyprland/workspaces": { "on-click": "activate" },
     "clock": { "format": "{:%H:%M  %a %d/%m}" },

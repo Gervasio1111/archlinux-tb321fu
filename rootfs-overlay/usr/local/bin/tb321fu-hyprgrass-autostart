@@ -13,8 +13,10 @@ notify() { command -v notify-send >/dev/null && notify-send -a hyprgrass "$@"; }
 
 if hyprpm list 2>/dev/null | grep -q hyprgrass; then
     # -n: só avisa se algo falhar; recompila se o Hyprland mudou de versão.
-    hyprpm reload -n && exit 0
-    hyprpm update && hyprpm reload -n && exit 0
+    # hyprland.lua only binds the gestures once hl.plugin.hyprgrass exists,
+    # so reload the config after loading the plugin.
+    hyprpm reload -n && hyprctl reload >/dev/null && exit 0
+    hyprpm update && hyprpm reload -n && hyprctl reload >/dev/null && exit 0
     notify "Touch gestures unavailable" "hyprpm could not rebuild hyprgrass. See $log"
     exit 1
 fi

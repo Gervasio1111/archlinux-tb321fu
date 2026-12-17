@@ -255,6 +255,18 @@ default_user=$DEFAULT_USER_NAME
 INFO
 alarm_run "$rootfs_dir" pacman -Q > "$OUTPUT_DIR/packages.txt"
 
+ci_log "verifying the rootfs"
+overlay_units=""
+[ -n "$OVERLAY_DIR" ] && for u in "$OVERLAY_DIR"/etc/systemd/system/*.service; do
+  [ -e "$u" ] && overlay_units="$overlay_units $(basename "$u")"
+done
+install -m 0755 "$SCRIPT_DIR/verify-rootfs.sh" "$rootfs_dir/root/verify-rootfs.sh"
+verify_rc=0
+alarm_run "$rootfs_dir" DEFAULT_USER_NAME="$DEFAULT_USER_NAME" ENABLE_SERVICES="$ENABLE_SERVICES" \
+  OVERLAY_UNITS="$overlay_units" bash /root/verify-rootfs.sh | tee "$OUTPUT_DIR/VERIFY.txt" || verify_rc=1
+rm -f "$rootfs_dir/root/verify-rootfs.sh"
+[ "$verify_rc" = 0 ] || ci_die "rootfs verification failed (see VERIFY ERROR lines above)"
+
 alarm_run "$rootfs_dir" gpgconf --homedir /etc/pacman.d/gnupg --kill all || true
 umount "$rootfs_dir/var/cache/tb321fu-repo"
 alarm_umount "$rootfs_dir"

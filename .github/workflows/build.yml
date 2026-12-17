@@ -54,7 +54,7 @@ env:
     pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
     bluez bluez-utils power-profiles-daemon iio-sensor-proxy
     hyprland xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
-    waybar kitty fuzzel mako libnotify jq wl-clipboard grim slurp brightnessctl
+    waybar kitty fuzzel mako libnotify jq lua wl-clipboard grim slurp brightnessctl
     plasma-desktop plasma-nm plasma-pa konsole dolphin kscreen
     sddm qt6-virtualkeyboard plasma-keyboard
     xournalpp firefox
@@ -74,6 +74,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Static checks
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends lua5.4 >/dev/null
+          bash scripts/check.sh
 
       - name: Free disk space
         run: |
@@ -157,7 +162,7 @@ jobs:
           sudo rm -f out/rootfs/userdata.img
           # Release assets are limited to 2 GiB each.
           (cd out/images && sudo split -b 1900M -d -a 2 userdata.simg userdata.simg.part && sudo rm -f userdata.simg)
-          sudo cp out/rootfs/packages.txt out/images/
+          sudo cp out/rootfs/packages.txt out/rootfs/VERIFY.txt out/images/
           [ -f out/rootfs/MISSING-PACKAGES.txt ] && sudo cp out/rootfs/MISSING-PACKAGES.txt out/images/ || true
           sudo chown -R "$USER" out/images
           (cd out/images && sha256sum -- * > SHA256SUMS)

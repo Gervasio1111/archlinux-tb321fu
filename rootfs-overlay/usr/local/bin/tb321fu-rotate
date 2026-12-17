@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Roda o ecrã interno 90° (ou para a orientação dada: 0-3) e faz o toque e a
-# caneta acompanharem. Uso: tb321fu-rotate [0|1|2|3]
-set -eu
-out=${TB321FU_OUTPUT:-DSI-1}
-cur=$(hyprctl -j monitors | jq -r --arg o "$out" '.[] | select(.name==$o) | .transform')
-[ -n "$cur" ] || { echo "ecrã $out não encontrado" >&2; exit 1; }
-next=${1:-$(( (cur + 1) % 4 ))}
-case $next in 0|1|2|3) ;; *) echo "uso: $0 [0|1|2|3]" >&2; exit 2;; esac
-hyprctl --batch "keyword monitor $out,highrr,auto,1.6,transform,$next ; keyword input:touchdevice:transform $next ; keyword input:tablet:transform $next" >/dev/null
+# Rotate the internal screen 90 degrees; touch and pen follow. The rotation
+# itself is tb321fu_rotate() in ~/.config/hypr/hyprland.lua (Hyprland 0.57+).
+exec hyprctl dispatch 'tb321fu_rotate()'
