@@ -168,7 +168,7 @@ cat > /etc/fstab <<'EOF'
 PARTLABEL=userdata  /  ext4  rw,noatime,x-systemd.growfs  0 1
 EOF
 
-# SDDM: Wayland greeter (kwin) in landscape, with KWin's on-screen keyboard
+# SDDM: Wayland greeter (kwin) with KWin's on-screen keyboard
 # (plasma-keyboard, as Armada's Plasma session uses), since the tablet has no
 # keyboard. InputMethod= is cleared: SDDM's default, qtvirtualkeyboard, kept
 # closing and reopening under KWin.
@@ -188,54 +188,8 @@ CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --loc
 [Theme]
 Current=breeze
 EOF
-  # The panel is portrait (1600x2560): turn the greeter's screen to landscape,
-  # the same way as Hyprland's transform 3. KWin reads this from the sddm
-  # user's config (home /var/lib/sddm); the panel has no EDID, so it is matched
-  # by connector name.
-  sddm_home=$(getent passwd sddm | cut -d: -f6)
-  sddm_home=${sddm_home:-/var/lib/sddm}
-  mkdir -p "$sddm_home/.config"
-  cat > "$sddm_home/.config/kwinoutputconfig.json" <<'EOF'
-[
-    {
-        "name": "outputs",
-        "data": [
-            {
-                "connectorName": "DSI-1",
-                "edidHash": "",
-                "edidIdentifier": "",
-                "scale": 1.5,
-                "transform": "Rotated270"
-            }
-        ]
-    },
-    {
-        "name": "setups",
-        "data": [
-            {
-                "lidClosed": false,
-                "outputs": [
-                    {
-                        "enabled": true,
-                        "outputIndex": 0,
-                        "position": {
-                            "x": 0,
-                            "y": 0
-                        },
-                        "priority": 0
-                    }
-                ]
-            }
-        ]
-    }
-]
-EOF
-  cat > "$sddm_home/.config/kwinrc" <<'EOF'
-[Wayland]
-InputMethod[$e]=/usr/bin/plasma-keyboard
-VirtualKeyboardEnabled=true
-EOF
-  chown -R sddm:sddm "$sddm_home/.config"
+  # No kwinoutputconfig.json for the greeter: a hand-written one left the
+  # screen black (tb321fu-8). The login screen stays portrait for now.
 fi
 
 # On the device the tb321fu repository comes from the GitHub release, or is left out.
