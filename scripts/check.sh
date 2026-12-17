@@ -28,7 +28,7 @@ for f in "${shells[@]}"; do
 done
 rm -f /tmp/check.$$
 if have shellcheck; then
-    shellcheck -S error "${shells[@]}" && ok "shellcheck (errors only)" || err "shellcheck"
+    shellcheck -s bash -S error "${shells[@]}" && ok "shellcheck (errors only)" || err "shellcheck"
 fi
 
 # 2. Exec bits as git records them (Windows checkouts lose them otherwise).
