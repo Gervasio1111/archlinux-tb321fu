@@ -1,0 +1,41 @@
+# hyprgrass: touchscreen gestures for Hyprland, built here against the exact
+# Hyprland that Arch Linux ARM ships, so the tablet needs neither network nor
+# a compiler (hyprpm) for it. A plugin only loads into the Hyprland version it
+# was built for: _hyprland_ver pins it, and a Hyprland update needs a rebuild
+# with the matching pin from hyprgrass's hyprpm.toml.
+pkgname=hyprgrass
+pkgver=0.57.2.r50e1660
+pkgrel=1
+_commit=50e166017adc294c0c780c123022deebe99a4b05   # hyprpm.toml pin for Hyprland v0.57.2
+_hyprland_ver=0.57.2
+pkgdesc="Touchscreen gestures plugin for Hyprland"
+arch=('aarch64')
+url="https://github.com/horriblename/hyprgrass"
+license=('BSD-3-Clause')
+depends=("hyprland>=${_hyprland_ver}" "hyprland<${_hyprland_ver}.1" 'gcc-libs' 'glibc')
+makedepends=('git' 'meson' 'ninja' 'glm' 'pkgconf' 'lua' 'pixman' 'libinput' 'wayland' 'libxkbcommon' 'libdrm')
+options=(!debug)
+source=("hyprgrass::git+https://github.com/horriblename/hyprgrass.git#commit=${_commit}"
+        "wf-touch::git+https://github.com/WayfireWM/wf-touch.git")
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+  cd hyprgrass
+  git submodule init
+  git config submodule.wf-touch.url "$srcdir/wf-touch"
+  git -c protocol.file.allow=always submodule update
+}
+
+build() {
+  # Hyprland's headers: refuse to build against another version.
+  local have
+  have=$(pkg-config --modversion hyprland)
+  [ "$have" = "$_hyprland_ver" ] || { echo "Hyprland headers are $have, PKGBUILD pins $_hyprland_ver" >&2; return 1; }
+  arch-meson hyprgrass build -Dtests=disabled
+  meson compile -C build
+}
+
+package() {
+  install -Dm755 build/src/libhyprgrass.so "$pkgdir/usr/lib/hyprgrass/libhyprgrass.so"
+  install -Dm644 hyprgrass/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

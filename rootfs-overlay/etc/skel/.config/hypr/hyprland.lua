@@ -42,7 +42,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(keyboard)
     hl.exec_cmd("hypridle")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
-    -- Loads hyprgrass (installs it with hyprpm on the first login, needs network).
+    -- Loads hyprgrass (from the hyprgrass package) and reloads this config.
     hl.exec_cmd("tb321fu-hyprgrass-autostart")
 end)
 

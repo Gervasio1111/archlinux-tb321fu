@@ -71,7 +71,9 @@ When a run ends, read the result yourself before telling the user. Use `gh run v
   - `VERIFY.txt`, `MISSING-PACKAGES.txt` and `packages.txt` in the release.
 - On failure, read `--log-failed`, fix the cause, push and rerun. The user does not need to report CI failures to you.
 - To rebuild only the images, run with `-f packages=none`: it reuses the tb321fu-repo release and saves about 35 min.
-  A full package build is only needed when pkgbuilds/ changes.
+- To rebuild one package, pass just that one (e.g. `-f packages=hyprgrass`): the others are kept from the release.
+- Hyprland update in ALARM: bump `_commit`/`_hyprland_ver` in pkgbuilds/hyprgrass from hyprgrass's
+  hyprpm.toml pin for that Hyprland commit (`GIT_COMMIT_HASH` in /usr/include/hyprland/src/version.h).
 
 GitHub account: always the **Gervasio1111** token, never the PC's active gh account:
 `GH_TOKEN=$(gh auth token -u Gervasio1111) gh ... -R Gervasio1111/archlinux-tb321fu`.
@@ -98,3 +100,4 @@ GitHub account: always the **Gervasio1111** token, never the PC's active gh acco
 | USB-C dead (no VBUS) | Armada's ucsi-rebind service missing | overlay services + verify "enabled" |
 | ABL drops slot after 7 boots | no mark-boot-successful | overlay service |
 | Hyprland ignored the config | 0.57 reads hyprland.lua, not .conf | check.sh + verify-rootfs Hyprland checks |
+| gestures never loaded | hyprpm had to compile hyprgrass on the tablet (network, compiler, headers) | hyprgrass package built in CI for the exact Hyprland; verify checks it |

@@ -106,6 +106,17 @@ if command -v Hyprland >/dev/null 2>&1; then
     else
         warn "this Hyprland has no --verify-config; config only syntax-checked"
     fi
+    # The gestures plugin must be packaged for exactly this Hyprland.
+    if [ -f "$conf/hyprland.lua" ] && grep -q hyprgrass "$conf/hyprland.lua"; then
+        if [ -f /usr/lib/hyprgrass/libhyprgrass.so ]; then
+            hv=$(pacman -Q hyprland | awk '{print $2}'); gv=$(pacman -Q hyprgrass | awk '{print $2}')
+            ok "hyprgrass $gv for hyprland $hv"
+            ldd /usr/lib/hyprgrass/libhyprgrass.so | grep -q 'not found' &&
+                err "libhyprgrass.so has unresolved libraries: $(ldd /usr/lib/hyprgrass/libhyprgrass.so | grep 'not found')"
+        else
+            err "the config uses hyprgrass but /usr/lib/hyprgrass/libhyprgrass.so is not installed"
+        fi
+    fi
     # Commands the session starts or binds.
     for c in waybar hypridle hyprpm hyprctl kitty fuzzel linuxkeyboard brightnessctl wpctl notify-send jq; do
         grep -rqw "$c" "$conf" "$home/.config/waybar" /usr/local/bin 2>/dev/null && need_cmd "$c" "the Hyprland session"

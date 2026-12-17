@@ -14,7 +14,7 @@ on:
       packages:
         description: Packages to build, in order (pkgbuilds/<name>); "none" reuses the ones in the tb321fu-repo release
         type: string
-        default: firmware-tb321fu linux-tb321fu linuxkeyboard
+        default: firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass
       release_tag:
         description: Release for the images (empty = tb321fu-<run number>)
         type: string
@@ -45,7 +45,7 @@ env:
   # Desktop and device packages for the image; ones the repositories do not
   # have for aarch64 are listed in MISSING-PACKAGES.txt and skipped.
   IMAGE_PACKAGES: >-
-    linux-tb321fu firmware-tb321fu linuxkeyboard
+    linux-tb321fu firmware-tb321fu linuxkeyboard hyprgrass
     linux-firmware-qcom linux-firmware-atheros
     base-devel git cmake meson cpio
     sudo networkmanager openssh nano vim less man-db bash-completion
@@ -104,9 +104,14 @@ jobs:
 
       - name: Build packages
         if: env.IN_PACKAGES != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # Packages not rebuilt now are kept from the published repository.
+          mkdir -p out/base
+          gh release download "$REPO_TAG" --dir out/base --pattern '*.pkg.tar.zst' || true
           # shellcheck disable=SC2086 # the package list is meant to split
-          sudo env WORK_DIR="$RUNNER_TEMP/work" bash scripts/ci/build-packages.sh out/repo $IN_PACKAGES
+          sudo env WORK_DIR="$RUNNER_TEMP/work" BASE_REPO_DIR="$PWD/out/base" bash scripts/ci/build-packages.sh out/repo $IN_PACKAGES
           # The kernel build tree is no longer needed; the images need the space.
           sudo rm -rf "$RUNNER_TEMP/work/buildroot"
           df -h /
