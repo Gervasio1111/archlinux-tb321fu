@@ -15,7 +15,7 @@ if hyprpm list 2>/dev/null | grep -q hyprgrass; then
     # -n: só avisa se algo falhar; recompila se o Hyprland mudou de versão.
     hyprpm reload -n && exit 0
     hyprpm update && hyprpm reload -n && exit 0
-    notify "Gestos de toque indisponíveis" "hyprpm não conseguiu recompilar o hyprgrass. Ver $log"
+    notify "Touch gestures unavailable" "hyprpm could not rebuild hyprgrass. See $log"
     exit 1
 fi
 
@@ -23,11 +23,11 @@ for _ in $(seq 1 30); do   # espera pela rede (até 1 min)
     getent hosts github.com >/dev/null && break
     sleep 2
 done
-notify "A instalar os gestos de toque" "Primeira sessão: a compilar o hyprgrass (alguns minutos)."
+notify "Installing touch gestures" "First session: building hyprgrass (a few minutes)."
 if hyprpm update && yes | hyprpm add https://github.com/horriblename/hyprgrass && hyprpm enable hyprgrass && hyprpm reload -n; then
     hyprctl reload >/dev/null
-    notify "Gestos de toque ativos" "hyprgrass instalado."
+    notify "Touch gestures enabled" "hyprgrass installed."
 else
-    notify "Gestos de toque indisponíveis" "Falhou a instalação do hyprgrass. Ver $log"
+    notify "Touch gestures unavailable" "Installing hyprgrass failed. See $log"
     exit 1
 fi

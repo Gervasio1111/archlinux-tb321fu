@@ -1,4 +1,4 @@
-// Barra para ecrã tátil: botões grandes para o teclado, lançador, rodar e fechar.
+// Touch bar: large buttons for the keyboard, launcher, rotation and closing windows.
 {
     "layer": "top",
     "position": "top",
@@ -8,16 +8,16 @@
     "modules-center": ["clock"],
     "modules-right": ["custom/keyboard", "custom/rotate", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/close"],
 
-    "custom/launcher": { "format": "  ", "on-click": "fuzzel", "tooltip-format": "Aplicações" },
-    "custom/keyboard": { "format": " ⌨ ", "on-click": "linuxkeyboard", "tooltip-format": "Teclado virtual" },
-    "custom/rotate":   { "format": " ⟳ ", "on-click": "tb321fu-rotate", "tooltip-format": "Rodar o ecrã" },
-    "custom/close":    { "format": " ✕ ", "on-click": "hyprctl dispatch killactive", "tooltip-format": "Fechar a janela" },
+    "custom/launcher": { "format": "  ", "on-click": "fuzzel", "tooltip-format": "Applications" },
+    "custom/keyboard": { "format": " ⌨ ", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
+    "custom/rotate":   { "format": " ⟳ ", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
+    "custom/close":    { "format": " ✕ ", "on-click": "hyprctl dispatch killactive", "tooltip-format": "Close window" },
 
     "hyprland/workspaces": { "on-click": "activate" },
-    "clock": { "format": "{:%H:%M  %a %d/%m}", "locale": "pt_PT.UTF-8" },
+    "clock": { "format": "{:%H:%M  %a %d/%m}" },
     "pulseaudio": { "format": "{icon} {volume}%", "format-muted": "🔇", "format-icons": { "default": ["🔈", "🔉", "🔊"] }, "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" },
     "backlight": { "format": "☀ {percent}%", "on-scroll-up": "brightnessctl set 5%+", "on-scroll-down": "brightnessctl set 5%-" },
-    "network": { "format-wifi": "📶 {essid}", "format-disconnected": "sem rede", "on-click": "kitty nmtui" },
+    "network": { "format-wifi": "📶 {essid}", "format-disconnected": "offline", "on-click": "kitty nmtui" },
     "bluetooth": { "format": "ᛒ", "format-disabled": "", "on-click": "kitty bluetoothctl" },
     "battery": { "format": "🔋 {capacity}%", "format-charging": "⚡ {capacity}%", "states": { "warning": 20, "critical": 10 } }
 }
