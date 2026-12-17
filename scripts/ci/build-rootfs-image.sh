@@ -225,6 +225,11 @@ if [ -n "$OVERLAY_DIR" ]; then
     [ -n "$ids" ] || ci_die "user $DEFAULT_USER_NAME not in the rootfs"
     rsync -aH --chown="$ids" "$OVERLAY_DIR/etc/skel"/ "$rootfs_dir/home/$DEFAULT_USER_NAME"/
   fi
+  # Enable the overlay's own units (they did not exist during provisioning).
+  for u in "$OVERLAY_DIR"/etc/systemd/system/*.service; do
+    [ -e "$u" ] || continue
+    alarm_run "$rootfs_dir" systemctl enable "$(basename "$u")"
+  done
 fi
 
 ci_log "exporting the boot files to $BOOT_EXPORT_DIR"
