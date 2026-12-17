@@ -1,0 +1,20 @@
+[package]
+name = "linuxkeyboard"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+async-channel = "2.5.0"
+dirs = "7.0.0"
+evdev = "0.13.2"
+gtk4 = { version = "0.11.5", features = ["v4_12"] }
+gtk4-layer-shell = "0.8.1"
+ksni = { version = "0.3.6", features = ["blocking"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+toml = "1.1.6"
+wayland-backend = "0.3.17"
+wayland-client = "0.31.15"
+wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
+wayland-scanner = "0.31.11"
+xkbcommon = { version = "0.9.0", default-features = false }

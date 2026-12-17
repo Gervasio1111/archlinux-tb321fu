@@ -1,0 +1,174 @@
+name: Build TB321FU Arch Linux ARM
+
+# Builds the pkgbuilds/ packages into the "tb321fu" pacman repository and,
+# optionally, the install images (super.img + userdata) for the Lenovo Legion
+# Y700 2025 (TB321FU). Runs only when started by hand (Actions -> Run workflow).
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_images:
+        description: Also build the install images (super.img, userdata)
+        type: boolean
+        default: true
+      packages:
+        description: Packages to build, in order (pkgbuilds/<name>)
+        type: string
+        default: firmware-tb321fu linux-tb321fu linuxkeyboard
+      release_tag:
+        description: Release for the images (empty = tb321fu-<run number>)
+        type: string
+        default: ''
+      armada_release:
+        description: armada-tb321fu release to take boot.img and the GRUB template (super.img) from
+        type: string
+        default: latest
+      user_name:
+        description: Desktop user
+        type: string
+        default: alarm
+      user_password:
+        description: Initial password of that user (change it after the first login)
+        type: string
+        default: alarm
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-tb321fu
+  cancel-in-progress: false
+
+env:
+  REPO_TAG: tb321fu-repo
+  ARMADA_REPO: enij90/armada-tb321fu
+  # Desktop and device packages for the image; ones the repositories do not
+  # have for aarch64 are listed in MISSING-PACKAGES.txt and skipped.
+  IMAGE_PACKAGES: >-
+    linux-tb321fu firmware-tb321fu linuxkeyboard
+    linux-firmware-qcom linux-firmware-atheros
+    base-devel git cmake meson cpio
+    sudo networkmanager openssh nano vim less man-db bash-completion
+    dosfstools e2fsprogs btrfs-progs usbutils pciutils
+    mesa vulkan-freedreno vulkan-tools mesa-utils
+    pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
+    bluez bluez-utils power-profiles-daemon iio-sensor-proxy
+    hyprland xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
+    waybar kitty fuzzel mako wl-clipboard grim slurp brightnessctl
+    plasma-desktop plasma-nm plasma-pa konsole dolphin kscreen
+    sddm maliit-keyboard
+    xournalpp firefox
+    noto-fonts noto-fonts-emoji ttf-dejavu
+  IMAGE_SERVICES: NetworkManager sshd bluetooth sddm power-profiles-daemon
+  # Inputs reach the scripts as environment variables, never pasted into shell code.
+  IN_PACKAGES: ${{ inputs.packages }}
+  IN_RELEASE_TAG: ${{ inputs.release_tag }}
+  IN_ARMADA_RELEASE: ${{ inputs.armada_release }}
+  IN_USER_NAME: ${{ inputs.user_name }}
+  IN_USER_PASSWORD: ${{ inputs.user_password }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 340
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/share/boost || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libarchive-tools dosfstools mtools e2fsprogs rsync curl zstd xz-utils \
+            android-sdk-libsparse-utils util-linux
+
+      - name: Build packages
+        run: |
+          # shellcheck disable=SC2086 # the package list is meant to split
+          sudo env WORK_DIR="$RUNNER_TEMP/work" bash scripts/ci/build-packages.sh out/repo $IN_PACKAGES
+          # The kernel build tree is no longer needed; the images need the space.
+          sudo rm -rf "$RUNNER_TEMP/work/buildroot"
+          df -h /
+
+      - name: Publish the pacman repository (release ${{ env.REPO_TAG }})
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$REPO_TAG" >/dev/null 2>&1 || \
+            gh release create "$REPO_TAG" --title "tb321fu pacman repository" \
+              --notes "Pacman repository for the TB321FU (Server = https://github.com/$GITHUB_REPOSITORY/releases/download/$REPO_TAG). Updated by every build." \
+              --prerelease
+          gh release upload "$REPO_TAG" out/repo/* --clobber
+
+      - name: Build the userdata image
+        if: inputs.build_images
+        run: |
+          sudo env \
+            LOCAL_REPO_DIR=out/repo \
+            TB321FU_REPO_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$REPO_TAG" \
+            OUTPUT_DIR=out/rootfs \
+            ALARM_TARBALL_CACHE="$RUNNER_TEMP/work/alarm.tar.gz" \
+            DEFAULT_USER_NAME="$IN_USER_NAME" \
+            DEFAULT_USER_PASSWORD="$IN_USER_PASSWORD" \
+            PACKAGE_LIST="$IMAGE_PACKAGES" \
+            ENABLE_SERVICES="$IMAGE_SERVICES" \
+            OVERLAY_DIR="$( [ -d rootfs-overlay ] && echo "$PWD/rootfs-overlay" )" \
+            bash scripts/ci/build-rootfs-image.sh
+          df -h /
+
+      - name: Build super.img and fetch boot.img
+        if: inputs.build_images
+        run: |
+          if [ "$IN_ARMADA_RELEASE" = latest ]; then
+            base="https://github.com/$ARMADA_REPO/releases/latest/download"
+          else
+            base="https://github.com/$ARMADA_REPO/releases/download/$IN_ARMADA_RELEASE"
+          fi
+          mkdir -p out/images
+          curl -fL --retry 3 -o out/images/boot.img "$base/boot.img"
+          sudo bash scripts/ci/build-super-image.sh "$base/super.img" out/rootfs/boot-export out/images/super.img
+
+      - name: Make the flashable userdata (sparse, in parts)
+        if: inputs.build_images
+        run: |
+          sudo img2simg out/rootfs/userdata.img out/images/userdata.simg
+          sudo rm -f out/rootfs/userdata.img
+          # Release assets are limited to 2 GiB each.
+          (cd out/images && sudo split -b 1900M -d -a 2 userdata.simg userdata.simg.part && sudo rm -f userdata.simg)
+          sudo cp out/rootfs/packages.txt out/images/
+          [ -f out/rootfs/MISSING-PACKAGES.txt ] && sudo cp out/rootfs/MISSING-PACKAGES.txt out/images/ || true
+          sudo chown -R "$USER" out/images
+          (cd out/images && sha256sum -- * > SHA256SUMS)
+          ls -lh out/images
+
+      - name: Publish the images
+        if: inputs.build_images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$IN_RELEASE_TAG"
+          [ -n "$tag" ] || tag="tb321fu-$GITHUB_RUN_NUMBER"
+          missing=""
+          [ -f out/images/MISSING-PACKAGES.txt ] && missing=$'\n\n**Skipped packages** (not in the aarch64 repositories): '"$(cut -d: -f2- out/images/MISSING-PACKAGES.txt)"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Arch Linux ARM for the Lenovo Legion Y700 2025 (TB321FU), build $GITHUB_RUN_NUMBER ($GITHUB_SHA).
+
+          Flash from fastboot (this erases the tablet):
+
+              cat userdata.simg.part* > userdata.simg      (Windows: copy /b userdata.simg.part* userdata.simg)
+              fastboot flash boot_a boot.img
+              fastboot flash super super.img
+              fastboot -S 700M flash userdata userdata.simg
+              fastboot reboot
+
+          boot.img is Armada's UEFI loader ($IN_ARMADA_RELEASE). User: $IN_USER_NAME (change the password after the first login). SSH is on.
+          GRUB offers the BOE and CSOT panel entries.${missing}
+          EOF
+          gh release create "$tag" --title "TB321FU Arch Linux ARM $tag" --notes-file "$RUNNER_TEMP/notes.md" --prerelease
+          gh release upload "$tag" out/images/*

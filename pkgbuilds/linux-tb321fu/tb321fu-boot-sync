@@ -1,0 +1,149 @@
+#!/bin/bash
+# Lenovo TB321FU: copy the installed linux-tb321fu kernel, its initramfs and
+# DTBs into the GRUB FAT at the start of the "super" partition, and rewrite
+# grub.cfg. GRUB there has no BLS support, so it only boots what is in the FAT.
+#
+# The FAT holds two slots, a and b. A new kernel goes into the slot that is not
+# booting by default, and grub.cfg is switched to it only once it is complete,
+# so an interrupted run leaves the old kernel bootable; the old slot stays as
+# the "(previous)" entry.
+#
+# SUPER can point at an image file and BOOT_ROOT at a copy of the root's boot
+# files (CI: build super.img outside the tablet).
+set -euo pipefail
+
+BOOT_ROOT=${BOOT_ROOT:-}
+CONF=${CONF:-$BOOT_ROOT/etc/tb321fu/boot.conf}
+[ -r "$CONF" ] && . "$CONF"
+ROOT=${ROOT:-PARTLABEL=userdata}
+ROOTFLAGS=${ROOTFLAGS:-}
+KARGS=${KARGS:-rw rootwait efi=novamap console=tty1 fbcon=map:0}
+PANEL=${PANEL:-boe}
+TIMEOUT=${TIMEOUT:-3}
+SUPER=${SUPER:-/dev/disk/by-partlabel/super}
+GRUB_CFG=${GRUB_CFG:-boot/grub/grub.cfg}
+PKGBASE=${PKGBASE:-linux-tb321fu}
+MNT=${MNT:-/run/tb321fu-super}
+
+log() { echo "tb321fu-boot-sync: $*"; }
+fail() { echo "tb321fu-boot-sync: $*" >&2; exit 1; }
+
+[ "$(id -u)" = 0 ] || fail "run as root"
+case $PANEL in boe|csot) ;; *) fail "PANEL must be boe or csot, not '$PANEL'" ;; esac
+
+if [ ! -e "$SUPER" ]; then
+    log "$SUPER not found (not on the tablet?), nothing to do"
+    exit 0
+fi
+
+kver=""
+for d in "$BOOT_ROOT"/usr/lib/modules/*/; do
+    [ "$(cat "${d}pkgbase" 2>/dev/null)" = "$PKGBASE" ] && kver=$(basename "$d")
+done
+[ -n "$kver" ] || fail "$PKGBASE is not installed"
+
+src_image=$BOOT_ROOT/boot/vmlinuz-$PKGBASE
+src_initrd=$BOOT_ROOT/boot/initramfs-$PKGBASE.img
+src_dtb_boe=$BOOT_ROOT/usr/lib/modules/$kver/dtb/qcom/sm8650-lenovo-tb321fu.dtb
+src_dtb_csot=$BOOT_ROOT/usr/lib/modules/$kver/dtb/qcom/sm8650-lenovo-tb321fu-csot.dtb
+for f in "$src_image" "$src_initrd" "$src_dtb_boe" "$src_dtb_csot"; do
+    [ -f "$f" ] || fail "missing $f (has mkinitcpio run?)"
+done
+new_id=$(sha256sum "$src_image" "$src_initrd" "$src_dtb_boe" "$src_dtb_csot" |
+    awk '{print $1}' | sha256sum | cut -c1-64)
+
+mkdir -p /run/lock
+exec 9>/run/lock/tb321fu-boot-sync.lock
+flock -w 30 9 || fail "another sync is running"
+
+mkdir -p "$MNT"
+loop=""; mounted=0
+cleanup() {
+    sync
+    [ "$mounted" = 1 ] && umount "$MNT" 2>/dev/null
+    [ -n "$loop" ] && losetup -d "$loop" 2>/dev/null
+    true
+}
+trap cleanup EXIT
+# The FAT uses 512-byte sectors but UFS exposes 4096-byte blocks, which the
+# kernel refuses for FAT; a loop device presents 512-byte sectors.
+loop=$(losetup -f --show "$SUPER") || fail "cannot set up a loop device on $SUPER"
+mount -t vfat -o rw,noatime "$loop" "$MNT" || fail "cannot mount the FAT on $SUPER"
+mounted=1
+
+[ -d "$MNT/$(dirname "$GRUB_CFG")" ] ||
+    fail "$(dirname "$GRUB_CFG") not found in the FAT: it must hold the GRUB template first"
+
+slot_id()  { cat "$MNT/.slot-$1.id" 2>/dev/null || true; }
+slot_ver() { cat "$MNT/.slot-$1.ver" 2>/dev/null || echo unknown; }
+slot_ok()  { [ -n "$(slot_id "$1")" ] && [ -f "$MNT/Image-$1" ] && [ -f "$MNT/initrd-$1.img" ]; }
+other()    { [ "$1" = a ] && echo b || echo a; }
+
+entry() { # slot panel label-suffix
+    local dtb="dtb-$1.dtb" opts
+    [ "$2" = csot ] && dtb="dtb-$1-csot.dtb"
+    opts="root=$ROOT${ROOTFLAGS:+ rootflags=$ROOTFLAGS} $KARGS"
+    printf 'menuentry "Arch Linux ARM %s%s" {\n    devicetree /%s\n    linux /Image-%s %s\n    initrd /initrd-%s.img\n}\n\n' \
+        "$(slot_ver "$1")" "$3" "$dtb" "$1" "$opts" "$1"
+}
+
+write_cfg() { # default-slot [previous-slot]
+    local cfg="$MNT/$GRUB_CFG" alt=csot
+    [ "$PANEL" = csot ] && alt=boe
+    {
+        printf 'set timeout=%s\nset default=0\nset gfxpayload=keep\n\n' "$TIMEOUT"
+        printf '# Written by tb321fu-boot-sync from /etc/tb321fu/boot.conf.\n\n'
+        entry "$1" "$PANEL" ""
+        [ -n "${2:-}" ] && entry "$2" "$PANEL" " (previous)"
+        entry "$1" "$alt" " ($(echo "$alt" | tr a-z A-Z) panel)"
+        printf 'menuentry "Power off" {\n    halt\n}\n'
+    } > "$cfg.new"
+    sync "$cfg.new"
+    if cmp -s "$cfg.new" "$cfg"; then
+        rm -f "$cfg.new"
+    else
+        mv -f "$cfg.new" "$cfg"
+        sync
+        log "grub.cfg: default slot $1 ($(slot_ver "$1"))${2:+, previous slot $2 ($(slot_ver "$2"))}"
+    fi
+}
+
+put() { # src dst
+    rm -f "$MNT/$2" "$MNT/$2.new"
+    cp -f "$1" "$MNT/$2.new" || { rm -f "$MNT/$2.new"; fail "copy of $2 failed (FAT full?)"; }
+    sync "$MNT/$2.new"
+    mv -f "$MNT/$2.new" "$MNT/$2"
+}
+
+current=$(cat "$MNT/.current" 2>/dev/null || true)
+case $current in a|b) slot_ok "$current" || current="" ;; *) current="" ;; esac
+
+if [ -n "$current" ] && [ "$(slot_id "$current")" = "$new_id" ]; then
+    prev=$(other "$current")
+    slot_ok "$prev" || prev=""
+    write_cfg "$current" "$prev"
+    log "slot $current already holds $kver"
+    exit 0
+fi
+
+target=a
+[ -n "$current" ] && target=$(other "$current")
+
+# GRUB must not point at the slot about to be overwritten.
+[ -n "$current" ] && write_cfg "$current"
+
+log "writing $kver to slot $target"
+rm -f "$MNT/.slot-$target.id" "$MNT/.slot-$target.ver"
+sync
+put "$src_image"    "Image-$target"
+put "$src_initrd"   "initrd-$target.img"
+put "$src_dtb_boe"  "dtb-$target.dtb"
+put "$src_dtb_csot" "dtb-$target-csot.dtb"
+printf '%s' "$kver" > "$MNT/.slot-$target.ver"
+printf '%s' "$new_id" > "$MNT/.slot-$target.id"
+sync
+
+write_cfg "$target" "$current"
+printf '%s' "$target" > "$MNT/.current"
+sync
+log "in sync"

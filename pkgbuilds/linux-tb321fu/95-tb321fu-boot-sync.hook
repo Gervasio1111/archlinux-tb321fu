@@ -1,0 +1,18 @@
+# Runs after 90-mkinitcpio-install.hook, which writes /boot/vmlinuz-linux-tb321fu
+# and the initramfs, on the same triggers.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/modules/*/vmlinuz
+Target = usr/lib/modules/*/dtb/qcom/*
+Target = usr/lib/initcpio/*
+Target = usr/lib/firmware/*
+Target = etc/tb321fu/boot.conf
+
+[Action]
+Description = Updating the TB321FU GRUB FAT (kernel, initramfs, DTB)...
+When = PostTransaction
+Exec = /usr/bin/tb321fu-boot-sync
+Depends = coreutils
+Depends = util-linux

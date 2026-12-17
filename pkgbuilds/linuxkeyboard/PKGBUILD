@@ -1,0 +1,43 @@
+# Floating on-screen keyboard for Wayland (Hyprland, KDE Plasma 6, sway),
+# Rust + GTK4 + layer-shell. Source: ../../linuxkeyboard in this repository.
+
+pkgname=linuxkeyboard
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Floating on-screen keyboard and touchpad for Wayland (GTK4, layer-shell, uinput)'
+arch=(aarch64 x86_64)
+license=('LicenseRef-unspecified')  # o projeto ainda não tem licença
+depends=(gtk4 gtk4-layer-shell libxkbcommon glib2 gcc-libs glibc)
+makedepends=(cargo pkgconf)
+options=(!lto)
+source=(linuxkeyboard.desktop
+        70-linuxkeyboard-uinput.rules
+        linuxkeyboard-modules.conf)
+sha256sums=(SKIP SKIP SKIP)
+
+_srcroot="${startdir}/../../linuxkeyboard"
+
+prepare() {
+  rm -rf "$srcdir/$pkgname"
+  mkdir -p "$srcdir/$pkgname"
+  cp -a "$_srcroot"/{Cargo.toml,Cargo.lock,src,layouts,protocols} "$srcdir/$pkgname/"
+  cd "$srcdir/$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$srcdir/$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+  install -Dm755 target/release/linuxkeyboard "$pkgdir/usr/bin/linuxkeyboard"
+  install -Dm644 "$srcdir/linuxkeyboard.desktop" "$pkgdir/usr/share/applications/linuxkeyboard.desktop"
+  install -Dm644 "$srcdir/70-linuxkeyboard-uinput.rules" "$pkgdir/usr/lib/udev/rules.d/70-linuxkeyboard-uinput.rules"
+  install -Dm644 "$srcdir/linuxkeyboard-modules.conf" "$pkgdir/usr/lib/modules-load.d/linuxkeyboard.conf"
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" "$_srcroot/README.md"
+}
