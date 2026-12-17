@@ -208,6 +208,12 @@ alarm_run "$rootfs_dir" \
 if [ -n "$OVERLAY_DIR" ]; then
   ci_log "applying overlay $OVERLAY_DIR"
   rsync -aH --no-owner --no-group "$OVERLAY_DIR"/ "$rootfs_dir"/
+  # The user already exists, so give them the overlay's /etc/skel files too.
+  if [ -d "$OVERLAY_DIR/etc/skel" ]; then
+    ids=$(awk -F: -v u="$DEFAULT_USER_NAME" '$1 == u { print $3 ":" $4 }' "$rootfs_dir/etc/passwd")
+    [ -n "$ids" ] || ci_die "user $DEFAULT_USER_NAME not in the rootfs"
+    rsync -aH --chown="$ids" "$OVERLAY_DIR/etc/skel"/ "$rootfs_dir/home/$DEFAULT_USER_NAME"/
+  fi
 fi
 
 ci_log "exporting the boot files to $BOOT_EXPORT_DIR"

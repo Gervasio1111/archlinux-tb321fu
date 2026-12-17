@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Carrega o plugin hyprgrass (gestos de toque) no arranque do Hyprland.
+# O hyprgrass compila-se contra a versão do Hyprland instalada, por isso é
+# instalado com o hyprpm na primeira sessão (precisa de rede) e recompilado
+# quando o Hyprland é atualizado.
+set -u
+log=${XDG_STATE_HOME:-$HOME/.local/state}/tb321fu-hyprgrass.log
+mkdir -p "$(dirname "$log")"
+exec >>"$log" 2>&1
+echo "== $(date)"
+
+notify() { command -v notify-send >/dev/null && notify-send -a hyprgrass "$@"; }
+
+if hyprpm list 2>/dev/null | grep -q hyprgrass; then
+    # -n: só avisa se algo falhar; recompila se o Hyprland mudou de versão.
+    hyprpm reload -n && exit 0
+    hyprpm update && hyprpm reload -n && exit 0
+    notify "Gestos de toque indisponíveis" "hyprpm não conseguiu recompilar o hyprgrass. Ver $log"
+    exit 1
+fi
+
+for _ in $(seq 1 30); do   # espera pela rede (até 1 min)
+    getent hosts github.com >/dev/null && break
+    sleep 2
+done
+notify "A instalar os gestos de toque" "Primeira sessão: a compilar o hyprgrass (alguns minutos)."
+if hyprpm update && yes | hyprpm add https://github.com/horriblename/hyprgrass && hyprpm enable hyprgrass && hyprpm reload -n; then
+    hyprctl reload >/dev/null
+    notify "Gestos de toque ativos" "hyprgrass instalado."
+else
+    notify "Gestos de toque indisponíveis" "Falhou a instalação do hyprgrass. Ver $log"
+    exit 1
+fi
