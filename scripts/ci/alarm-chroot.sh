@@ -21,6 +21,13 @@ alarm_unpack() {
 # alarm_mount ROOT: bind the virtual filesystems and give the chroot working DNS.
 alarm_mount() {
   local root=$1
+  # pacman checks free space per mount point and fails ("could not determine
+  # cachedir mount point") when the chroot root is not one, so make it one,
+  # as arch-chroot does.
+  if ! mountpoint -q "$root"; then
+    mount --bind "$root" "$root"
+    touch "$root/.alarm-selfbind"
+  fi
   mount --bind /dev "$root/dev"
   mount --bind /dev/pts "$root/dev/pts"
   mount -t proc proc "$root/proc"
@@ -41,6 +48,10 @@ alarm_umount() {
   for p in run sys proc dev/pts dev; do
     mountpoint -q "$root/$p" && umount -l "$root/$p"
   done
+  if [ -e "$root/.alarm-selfbind" ]; then
+    rm -f "$root/.alarm-selfbind"
+    umount -l "$root"
+  fi
   return 0
 }
 

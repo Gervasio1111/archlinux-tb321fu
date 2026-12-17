@@ -1,0 +1,9 @@
+* { font-family: "Noto Sans", "Noto Color Emoji"; font-size: 16px; }
+window#waybar { background: rgba(30, 30, 46, 0.85); color: #cdd6f4; }
+#workspaces button { padding: 0 12px; color: #cdd6f4; }
+#workspaces button.active { background: #45475a; border-radius: 8px; }
+#custom-launcher, #custom-keyboard, #custom-rotate, #custom-close,
+#clock, #pulseaudio, #backlight, #network, #bluetooth, #battery { padding: 0 10px; }
+#custom-keyboard, #custom-rotate, #custom-close, #custom-launcher { font-size: 20px; }
+#battery.warning { color: #f9e2af; }
+#battery.critical { color: #f38ba8; }
