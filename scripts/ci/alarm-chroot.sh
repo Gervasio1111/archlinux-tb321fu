@@ -9,6 +9,7 @@ ALARM_TARBALL_URL=${ALARM_TARBALL_URL:-http://os.archlinuxarm.org/os/ArchLinuxAR
 alarm_unpack() {
   local cache=$1 dest=$2
   if [ ! -s "$cache" ]; then
+    mkdir -p "$(dirname "$cache")"
     ci_log "downloading $ALARM_TARBALL_URL"
     ci_download "$ALARM_TARBALL_URL" "$cache"
   fi
