@@ -239,9 +239,16 @@ default_user=$DEFAULT_USER_NAME
 INFO
 alarm_run "$rootfs_dir" pacman -Q > "$OUTPUT_DIR/packages.txt"
 
+alarm_run "$rootfs_dir" gpgconf --homedir /etc/pacman.d/gnupg --kill all || true
 umount "$rootfs_dir/var/cache/tb321fu-repo"
 alarm_umount "$rootfs_dir"
-umount "$rootfs_dir"
+sync
+if ! umount "$rootfs_dir"; then
+  ci_log "rootfs still busy; processes using it:"
+  fuser -vm "$rootfs_dir" 2>&1 || true
+  sleep 5
+  umount "$rootfs_dir"
+fi
 mounted=0
 e2fsck -f -y "$rootfs_img" || [ $? -le 1 ]
 ci_log "rootfs image ready: $rootfs_img"

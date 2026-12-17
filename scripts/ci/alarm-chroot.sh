@@ -43,8 +43,27 @@ alarm_mount() {
 }
 
 # alarm_umount ROOT
+# alarm_kill ROOT: stop the processes left running in the chroot (gpg-agent and
+# keyboxd from pacman-key, mostly), which would keep its filesystem busy.
+alarm_kill() {
+  local root real p pids sig
+  real=$(readlink -f "$1")
+  for sig in TERM KILL; do
+    pids=""
+    for p in /proc/[0-9]*; do
+      [ "$(readlink "$p/root" 2>/dev/null)" = "$real" ] && pids="$pids ${p#/proc/}"
+    done
+    [ -n "$pids" ] || return 0
+    ci_log "stopping processes left in the chroot ($sig):$pids"
+    # shellcheck disable=SC2086
+    kill -s "$sig" $pids 2>/dev/null || true
+    sleep 2
+  done
+}
+
 alarm_umount() {
   local root=$1 p
+  alarm_kill "$root"
   for p in run sys proc dev/pts dev; do
     mountpoint -q "$root/$p" && umount -l "$root/$p"
   done

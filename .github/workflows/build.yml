@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       packages:
-        description: Packages to build, in order (pkgbuilds/<name>)
+        description: Packages to build, in order (pkgbuilds/<name>); "none" reuses the ones in the tb321fu-repo release
         type: string
         default: firmware-tb321fu linux-tb321fu linuxkeyboard
       release_tag:
@@ -88,7 +88,17 @@ jobs:
             libarchive-tools dosfstools mtools e2fsprogs rsync curl zstd xz-utils \
             android-sdk-libsparse-utils util-linux
 
+      - name: Reuse the published packages
+        if: env.IN_PACKAGES == 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out/repo
+          gh release download "$REPO_TAG" --dir out/repo
+          ls -lh out/repo
+
       - name: Build packages
+        if: env.IN_PACKAGES != 'none'
         run: |
           # shellcheck disable=SC2086 # the package list is meant to split
           sudo env WORK_DIR="$RUNNER_TEMP/work" bash scripts/ci/build-packages.sh out/repo $IN_PACKAGES
@@ -97,6 +107,7 @@ jobs:
           df -h /
 
       - name: Publish the pacman repository (release ${{ env.REPO_TAG }})
+        if: env.IN_PACKAGES != 'none'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
