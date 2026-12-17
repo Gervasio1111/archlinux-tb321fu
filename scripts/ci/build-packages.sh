@@ -3,9 +3,11 @@
 # pacman repository ("tb321fu") from them.
 #
 # Usage (as root, on aarch64): build-packages.sh OUT_REPO_DIR [PACKAGE...]
-# Default packages, in build order: firmware-tb321fu linux-tb321fu linuxkeyboard
+# Default packages, in build order: firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass
 #
-# Environment: WORK_DIR (default: out/work), ALARM_TARBALL_URL, REPO_NAME (tb321fu)
+# Environment: WORK_DIR (default: out/work), ALARM_TARBALL_URL, REPO_NAME (tb321fu),
+#   BASE_REPO_DIR: an existing repository (the published release); its packages
+#   that are not rebuilt now are kept, so building one package keeps the rest.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -18,7 +20,7 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd -P)
 OUT=${1:?usage: $0 OUT_REPO_DIR [PACKAGE...]}
 shift
 PACKAGES=("$@")
-[ "${#PACKAGES[@]}" -gt 0 ] || PACKAGES=(firmware-tb321fu linux-tb321fu linuxkeyboard)
+[ "${#PACKAGES[@]}" -gt 0 ] || PACKAGES=(firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass)
 WORK_DIR=${WORK_DIR:-$REPO_ROOT/out/work}
 REPO_NAME=${REPO_NAME:-tb321fu}
 
@@ -67,6 +69,17 @@ mkdir -p "$repo"
 for pkg in "${PACKAGES[@]}"; do
   cp -a "$src/pkgbuilds/$pkg"/*.pkg.tar.zst "$repo/"
 done
+pkgname_of() { basename "$1" | sed -E 's/-[^-]+-[^-]+-[^-]+\.pkg\.tar\.zst$//'; }
+if [ -n "${BASE_REPO_DIR:-}" ] && [ -d "$BASE_REPO_DIR" ]; then
+  built=" "
+  for f in "$repo"/*.pkg.tar.zst; do built="$built$(pkgname_of "$f") "; done
+  for f in "$BASE_REPO_DIR"/*.pkg.tar.zst; do
+    [ -e "$f" ] || continue
+    case $built in *" $(pkgname_of "$f") "*) continue;; esac
+    ci_log "keeping $(basename "$f") from the published repository"
+    cp -a "$f" "$repo/"
+  done
+fi
 alarm_run "$root" bash -euo pipefail -c "cd /home/builder/repo && repo-add --new $REPO_NAME.db.tar.gz *.pkg.tar.zst"
 
 # GitHub release assets cannot be symlinks: ship real copies of the db files.
