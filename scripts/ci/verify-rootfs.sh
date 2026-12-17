@@ -88,12 +88,16 @@ if command -v Hyprland >/dev/null 2>&1; then
     # Hyprland's own checker, if this version has it.
     if Hyprland --help 2>&1 | grep -q -- '--verify-config'; then
         cfg=$conf/hyprland.lua; [ -f "$cfg" ] || cfg=$conf/hyprland.conf
-        out=$(HOME="$home" XDG_RUNTIME_DIR=/tmp timeout 60 Hyprland --verify-config --config "$cfg" 2>&1)
+        # As the user: Hyprland refuses to run as root.
+        rt=$(mktemp -d); chown "$user" "$rt"
+        out=$(timeout 60 runuser -u "$user" -- env HOME="$home" XDG_RUNTIME_DIR="$rt" \
+              Hyprland --verify-config --config "$cfg" 2>&1)
         rc=$?
+        rm -rf "$rt"
         echo "$out" | tail -20 | sed 's/^/  hyprland: /'
         if [ $rc -eq 0 ] && ! echo "$out" | grep -qiE 'error|failed'; then
             ok "Hyprland --verify-config"
-        elif echo "$out" | grep -qiE '\.lua:[0-9]+|hyprland\.lua|config (error|option)|attempt to|unknown|invalid'; then
+        elif echo "$out" | grep -v 'config location' | grep -qiE '\.lua:[0-9]+|config (error|option)|attempt to|unknown|invalid|superuser'; then
             err "Hyprland --verify-config rejected $cfg"
         else
             # Could not run in the chroot (no GPU/session): not a config error.
