@@ -9,12 +9,18 @@
 # the "(previous)" entry.
 #
 # SUPER can point at an image file and BOOT_ROOT at a copy of the root's boot
-# files (CI: build super.img outside the tablet).
+# files (CI: build super.img outside the tablet); these environment values win
+# over boot.conf. REQUIRE_SUPER=1 makes a missing SUPER an error.
 set -euo pipefail
 
 BOOT_ROOT=${BOOT_ROOT:-}
 CONF=${CONF:-$BOOT_ROOT/etc/tb321fu/boot.conf}
+env_super=${SUPER:-}
+env_mnt=${MNT:-}
 [ -r "$CONF" ] && . "$CONF"
+SUPER=${env_super:-${SUPER:-}}
+MNT=${env_mnt:-${MNT:-}}
+REQUIRE_SUPER=${REQUIRE_SUPER:-0}
 ROOT=${ROOT:-PARTLABEL=userdata}
 ROOTFLAGS=${ROOTFLAGS:-}
 KARGS=${KARGS:-rw rootwait efi=novamap console=tty1 fbcon=map:0}
@@ -32,6 +38,7 @@ fail() { echo "tb321fu-boot-sync: $*" >&2; exit 1; }
 case $PANEL in boe|csot) ;; *) fail "PANEL must be boe or csot, not '$PANEL'" ;; esac
 
 if [ ! -e "$SUPER" ]; then
+    [ "$REQUIRE_SUPER" = 1 ] && fail "$SUPER not found"
     log "$SUPER not found (not on the tablet?), nothing to do"
     exit 0
 fi

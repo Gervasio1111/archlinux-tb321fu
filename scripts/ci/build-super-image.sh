@@ -15,7 +15,7 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd -P)
 
 [ "$(id -u)" = 0 ] || ci_die "run as root (losetup/mount)"
 [ $# -eq 3 ] || ci_die "usage: $0 TEMPLATE_SUPER BOOT_EXPORT_DIR OUT_IMAGE"
-for c in mkfs.vfat mcopy mmd mdir losetup; do ci_require_cmd "$c"; done
+for c in mkfs.vfat mcopy mmd mdir mtype losetup; do ci_require_cmd "$c"; done
 TEMPLATE=$1
 BOOT_EXPORT_DIR=$(ci_abs_path "$2")
 OUT=$(ci_abs_path "$3")
@@ -48,8 +48,15 @@ mcopy -s -i "$OUT" "$work/tpl/EFI/BOOT" ::/EFI/
 mcopy -s -i "$OUT" "$work/tpl/boot/grub/"* ::/boot/grub/
 
 ci_log "copying kernel, initramfs and DTBs (tb321fu-boot-sync)"
-BOOT_ROOT="$BOOT_EXPORT_DIR" SUPER="$OUT" MNT="$work/mnt" bash "$SYNC"
+BOOT_ROOT="$BOOT_EXPORT_DIR" SUPER="$OUT" MNT="$work/mnt" REQUIRE_SUPER=1 bash "$SYNC"
 
-mdir -/ -i "$OUT" ::/ | sed 's/^/  /'
+# An image without a kernel would boot to a GRUB prompt: fail the build instead.
+cur=$(mtype -i "$OUT" ::/.current 2>/dev/null) || ci_die "no .current slot in $OUT"
+for f in "Image-$cur" "initrd-$cur.img" "dtb-$cur.dtb" "dtb-$cur-csot.dtb"; do
+  mdir -i "$OUT" "::/$f" >/dev/null 2>&1 || ci_die "$f missing from $OUT"
+done
+mtype -i "$OUT" ::/boot/grub/grub.cfg | grep -q "Image-$cur" || ci_die "grub.cfg does not boot Image-$cur"
+
+mdir -i "$OUT" ::/ | sed 's/^/  /'
 mcopy -i "$OUT" ::/boot/grub/grub.cfg - | sed 's/^/  | /'
 ci_log "super image ready: $OUT"
