@@ -1,0 +1,7 @@
+# TB321FU pen (nt36523_ts): the driver reports no axis resolution, and libinput
+# then rejects the tablet ("missing tablet capabilities: resolution").
+# 16000 x 25600 over the 8.8" panel (118.6 x 189.8 mm) = 135 units/mm;
+# tilt is in degrees (57 units/radian). The keyboard builtin applies EVDEV_ABS_*.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="NVTCapacitivePen", \
+  ENV{EVDEV_ABS_00}="::135", ENV{EVDEV_ABS_01}="::135", \
+  ENV{EVDEV_ABS_1A}="::57", ENV{EVDEV_ABS_1B}="::57", RUN{builtin}+="keyboard"

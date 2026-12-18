@@ -15,6 +15,9 @@ pen frames (pen_dump, rate-limited). host_cmd (write-only, debug) sends
 any host command and logs the 0x50 read-back, to try Lenovo's other
 commands on the device.
 
+Set the pen axis resolution: without it libinput ignores the pen
+("missing tablet capabilities: resolution").
+
 --- a/drivers/input/touchscreen/nt36523/nt36xxx.c
 +++ b/drivers/input/touchscreen/nt36523/nt36xxx.c
 @@ -41,6 +41,90 @@
@@ -146,3 +149,20 @@ commands on the device.
  	NVT_LOG("pen charge state is %s, %s pen input device\n",
  	ts->pen_is_charge ? "ENABLE" : "DISABLE",
  	disable ? "DISABLE" : "ENABLE");
+@@ -1513,6 +1612,16 @@
+ 		input_set_abs_params(ts->pen_input_dev, ABS_DISTANCE, 0, PEN_DISTANCE_MAX, 0, 0);
+ 		input_set_abs_params(ts->pen_input_dev, ABS_TILT_X, PEN_TILT_MIN, PEN_TILT_MAX, 0, 0);
+ 		input_set_abs_params(ts->pen_input_dev, ABS_TILT_Y, PEN_TILT_MIN, PEN_TILT_MAX, 0, 0);
++		/*
++		 * libinput rejects a tablet without axis resolution. The TB321FU
++		 * panel is 118.6 x 189.8 mm (8.8", 16:10); tilt is in degrees.
++		 */
++		input_abs_set_res(ts->pen_input_dev, ABS_X,
++			DIV_ROUND_CLOSEST((input_abs_get_max(ts->pen_input_dev, ABS_X) + 1) * 10, 1186));
++		input_abs_set_res(ts->pen_input_dev, ABS_Y,
++			DIV_ROUND_CLOSEST((input_abs_get_max(ts->pen_input_dev, ABS_Y) + 1) * 10, 1898));
++		input_abs_set_res(ts->pen_input_dev, ABS_TILT_X, 57);
++		input_abs_set_res(ts->pen_input_dev, ABS_TILT_Y, 57);
+ 
+ 		sprintf(ts->pen_phys, "input/pen");
+ 		ts->pen_input_dev->name = NVT_PEN_NAME;
