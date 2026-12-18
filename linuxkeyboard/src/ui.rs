@@ -36,6 +36,83 @@ fn drag_gate_try(gate: &Rc<Cell<bool>>) -> bool {
     true
 }
 
+/// Hyprland mede um toque sempre a partir do sítio onde a superfície estava
+/// quando o dedo pousou: o deslocamento do GestureDrag é então o do dedo no
+/// ecrã, e a janela vai para (origem + deslocamento). Somá-lo à posição atual
+/// a cada evento fazia-a fugir do ecrã. O KWin (e o rato/caneta) medem no
+/// referencial atual da janela: aí aplica-se o caminho com DRAG_SETTLE.
+/// LINUXKEYBOARD_DRAG=anchored|relative força um dos dois.
+fn drag_anchored(g: &gtk4::GestureDrag) -> bool {
+    match std::env::var("LINUXKEYBOARD_DRAG").as_deref() {
+        Ok("anchored") => return true,
+        Ok("relative") => return false,
+        _ => {}
+    }
+    std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+        && g.current_event_device()
+            .is_some_and(|d| d.source() == gdk::InputSource::Touchscreen)
+}
+
+/// Arrastar `widget` move uma janela: `get` dá a posição atual, `set` aplica.
+fn attach_move(
+    widget: &impl IsA<gtk4::Widget>,
+    get: impl Fn() -> (i32, i32) + 'static,
+    set: impl Fn(i32, i32) + 'static,
+    end: impl Fn() + 'static,
+) {
+    let drag = gtk4::GestureDrag::new();
+    let gate = Rc::new(Cell::new(false));
+    let origin = Rc::new(Cell::new(None::<(i32, i32)>)); // Some = ancorado
+    let get = Rc::new(get);
+    {
+        let (origin, get) = (origin.clone(), get.clone());
+        drag.connect_drag_begin(move |g, _, _| origin.set(drag_anchored(g).then(|| get())));
+    }
+    drag.connect_drag_update(move |_, dx, dy| {
+        if let Some((x0, y0)) = origin.get() {
+            set(x0 + dx.round() as i32, y0 + dy.round() as i32);
+            return;
+        }
+        if (dx.abs() < 1.0 && dy.abs() < 1.0) || !drag_gate_try(&gate) {
+            return;
+        }
+        let (x, y) = get();
+        set(x + dx.round() as i32, y + dy.round() as i32);
+    });
+    drag.connect_drag_end(move |_, _, _| end());
+    widget.add_controller(drag);
+}
+
+/// Arrastar `widget` na horizontal muda a escala: `get` dá (escala, largura).
+fn attach_scale(
+    widget: &impl IsA<gtk4::Widget>,
+    get: impl Fn() -> (f64, f64) + 'static,
+    set: impl Fn(f64) + 'static,
+    end: impl Fn() + 'static,
+) {
+    let drag = gtk4::GestureDrag::new();
+    let gate = Rc::new(Cell::new(false));
+    let origin = Rc::new(Cell::new(None::<(f64, f64)>));
+    let get = Rc::new(get);
+    {
+        let (origin, get) = (origin.clone(), get.clone());
+        drag.connect_drag_begin(move |g, _, _| origin.set(drag_anchored(g).then(|| get())));
+    }
+    drag.connect_drag_update(move |_, dx, _| {
+        if let Some((s0, w0)) = origin.get() {
+            set(s0 * (1.0 + dx / w0));
+            return;
+        }
+        if dx.abs() < 1.0 || !drag_gate_try(&gate) {
+            return;
+        }
+        let (s, w) = get();
+        set(s * (1.0 + dx / w));
+    });
+    drag.connect_drag_end(move |_, _, _| end());
+    widget.add_controller(drag);
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum ModState {
     Off,
@@ -525,39 +602,26 @@ pub fn build(app: &gtk4::Application, vk: VirtualKeyboard, mouse: Option<Virtual
 
     // mover a janela (margens da layer-surface)
     {
-        let drag = gtk4::GestureDrag::new();
-        let gate = Rc::new(Cell::new(false));
-        let ui2 = ui.clone();
-        drag.connect_drag_update(move |_, dx, dy| {
-            if (dx.abs() < 1.0 && dy.abs() < 1.0) || !drag_gate_try(&gate) {
-                return;
-            }
-            let (x, y) = {
-                let c = ui2.cfg.borrow();
-                (c.x + dx.round() as i32, c.y + dy.round() as i32)
-            };
-            move_to(&ui2, x, y);
-        });
-        let ui3 = ui.clone();
-        drag.connect_drag_end(move |_, _, _| ui3.cfg.borrow().save());
-        handle.add_controller(drag);
+        let (ui1, ui2, ui3) = (ui.clone(), ui.clone(), ui.clone());
+        attach_move(
+            &handle,
+            move || {
+                let c = ui1.cfg.borrow();
+                (c.x, c.y)
+            },
+            move |x, y| move_to(&ui2, x, y),
+            move || ui3.cfg.borrow().save(),
+        );
     }
     // redimensionar com o canto
     {
-        let drag = gtk4::GestureDrag::new();
-        let gate = Rc::new(Cell::new(false));
-        let ui2 = ui.clone();
-        drag.connect_drag_update(move |_, dx, _| {
-            if dx.abs() < 1.0 || !drag_gate_try(&gate) {
-                return;
-            }
-            let w = f64::from(ui2.window.width().max(100));
-            let s = ui2.cfg.borrow().scale * (1.0 + dx / w);
-            set_scale(&ui2, s);
-        });
-        let ui3 = ui.clone();
-        drag.connect_drag_end(move |_, _, _| ui3.cfg.borrow().save());
-        grip.add_controller(drag);
+        let (ui1, ui2, ui3) = (ui.clone(), ui.clone(), ui.clone());
+        attach_scale(
+            &grip,
+            move || (ui1.cfg.borrow().scale, f64::from(ui1.window.width().max(100))),
+            move |s| set_scale(&ui2, s),
+            move || ui3.cfg.borrow().save(),
+        );
     }
 
     {
@@ -1416,39 +1480,26 @@ fn ensure_pad_window(ui: &Rc<Ui>) -> Rc<PadWin> {
     }
     // mover
     {
-        let drag = gtk4::GestureDrag::new();
-        let gate = Rc::new(Cell::new(false));
-        let (ui2, pw2) = (ui.clone(), pw.clone());
-        drag.connect_drag_update(move |_, dx, dy| {
-            if dx.abs() < 1.0 && dy.abs() < 1.0 || !drag_gate_try(&gate) {
-                return;
-            }
-            let (x, y) = {
-                let c = ui2.cfg.borrow();
-                (c.pad_x + dx.round() as i32, c.pad_y + dy.round() as i32)
-            };
-            move_pad(&ui2, &pw2, x, y);
-        });
-        let ui3 = ui.clone();
-        drag.connect_drag_end(move |_, _, _| ui3.cfg.borrow().save());
-        handle.add_controller(drag);
+        let (ui1, ui2, ui3, pw2) = (ui.clone(), ui.clone(), ui.clone(), pw.clone());
+        attach_move(
+            &handle,
+            move || {
+                let c = ui1.cfg.borrow();
+                (c.pad_x, c.pad_y)
+            },
+            move |x, y| move_pad(&ui2, &pw2, x, y),
+            move || ui3.cfg.borrow().save(),
+        );
     }
     // redimensionar
     {
-        let drag = gtk4::GestureDrag::new();
-        let gate = Rc::new(Cell::new(false));
-        let (ui2, pw2) = (ui.clone(), pw.clone());
-        drag.connect_drag_update(move |_, dx, _| {
-            if dx.abs() < 1.0 || !drag_gate_try(&gate) {
-                return;
-            }
-            let w = f64::from(pw2.window.width().max(100));
-            let s = ui2.cfg.borrow().pad_scale * (1.0 + dx / w);
-            set_pad_scale(&ui2, &pw2, s);
-        });
-        let ui3 = ui.clone();
-        drag.connect_drag_end(move |_, _, _| ui3.cfg.borrow().save());
-        grip.add_controller(drag);
+        let (ui1, ui2, ui3, pw1, pw2) = (ui.clone(), ui.clone(), ui.clone(), pw.clone(), pw.clone());
+        attach_scale(
+            &grip,
+            move || (ui1.cfg.borrow().pad_scale, f64::from(pw1.window.width().max(100))),
+            move |s| set_pad_scale(&ui2, &pw2, s),
+            move || ui3.cfg.borrow().save(),
+        );
     }
 
     rebuild_pad_window(ui, &pw);

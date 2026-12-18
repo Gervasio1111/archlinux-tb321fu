@@ -1,0 +1,5 @@
+#!/bin/sh
+# Ends the Hyprland session (power menu, nwg-bar). nwg-bar runs its commands
+# without a shell, so a quoted Lua dispatcher in bar.json reached Hyprland
+# with its quotes and did nothing.
+exec hyprctl dispatch 'hl.dsp.exit()'
