@@ -1,7 +1,7 @@
 [
   {
     "label": "Log out",
-    "exec": "hyprctl dispatch 'hl.dsp.exit()'",
+    "exec": "tb321fu-logout",
     "icon": "/usr/share/nwg-bar/images/system-log-out.svg"
   },
   {

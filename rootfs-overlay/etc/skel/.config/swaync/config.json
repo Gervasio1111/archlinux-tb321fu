@@ -54,7 +54,7 @@
         { "label": "󰕾  Sound", "command": "sh -c 'swaync-client -cp; pavucontrol'" },
         { "label": "  Settings", "command": "sh -c 'swaync-client -cp; systemsettings'" },
         { "label": "󰌾  Lock", "command": "sh -c 'swaync-client -cp; hyprlock'" },
-        { "label": "󰍃  Log out", "command": "hyprctl dispatch 'hl.dsp.exit()'" },
+        { "label": "󰍃  Log out", "command": "tb321fu-logout" },
         { "label": "󰜉  Restart", "command": "systemctl reboot" },
         { "label": "󰐥  Power off", "command": "systemctl poweroff" }
       ]
