@@ -29,16 +29,23 @@ window#waybar { background: transparent; color: @fg; }
 #custom-keyboard, #custom-personalize, #custom-control, #custom-close, #custom-power { font-size: 18px; }
 #clock { color: @dim; }
 
-#workspaces { padding: 0 8px; }
+/* Workspaces: numbers, the current one on an accent pill, so you can see
+   where you are; occupied ones bright, empty ones dim. */
+#workspaces { padding: 0 6px; }
 #workspaces button {
   all: initial;
   font-family: 'JetBrainsMono Nerd Font';
-  color: @dim;
-  padding: 0 9px;
-  min-width: 18px;
+  font-weight: bold;
+  color: @fg;
+  padding: 0 4px;
+  margin: 6px 2px;
+  min-width: 30px;
+  border-radius: 10px;
 }
-#workspaces button.active { color: @fg; background: rgba(255, 255, 255, 0.12); border-radius: 10px; }
-#workspaces button.empty { opacity: 0.5; }
+#workspaces button label { padding: 0 6px; }
+#workspaces button.empty { color: @dim; }
+#workspaces button.active { color: #1a1b26; background: @accent; }
+#workspaces button.urgent { color: #1a1b26; background: #f7768e; }
 
 #mpris.paused { color: @dim; }
 #battery.warning { color: #e0af68; }

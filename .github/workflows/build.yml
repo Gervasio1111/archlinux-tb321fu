@@ -46,7 +46,7 @@ env:
   # have for aarch64 are listed in MISSING-PACKAGES.txt and skipped.
   IMAGE_PACKAGES: >-
     linux-tb321fu firmware-tb321fu linuxkeyboard hyprgrass hyprspace libssc hexagonrpc
-    plasma-settings nwg-bar
+    nwg-bar
     linux-firmware-qcom linux-firmware-atheros
     base-devel git cmake meson cpio
     sudo networkmanager openssh nano vim less man-db bash-completion

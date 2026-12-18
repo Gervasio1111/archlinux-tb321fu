@@ -10,8 +10,8 @@
     "margin-left": 8,
     "margin-right": 8,
     "spacing": 6,
-    "modules-left": ["custom/launcher", "mpris", "custom/weather"],
-    "modules-center": ["clock", "hyprland/workspaces"],
+    "modules-left": ["custom/launcher", "hyprland/workspaces", "mpris"],
+    "modules-center": ["clock", "custom/weather"],
     "modules-right": ["custom/keyboard", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/personalize", "custom/control", "custom/close", "custom/power"],
 
     "custom/launcher":    { "format": "󰣇", "on-click": "tb321fu-apps", "tooltip-format": "Applications" },
@@ -36,8 +36,7 @@
     "clock": { "format": "{:%H:%M}", "format-alt": "{:%A %d %B}", "tooltip": false },
     "hyprland/workspaces": {
         "on-click": "activate",
-        "format": "{icon}",
-        "format-icons": { "default": "", "active": "󱓻" },
+        "format": "{name}",
         "persistent-workspaces": { "1": [], "2": [], "3": [], "4": [], "5": [] }
     },
     "pulseaudio": {
@@ -57,12 +56,12 @@
         "format-wifi": "{icon} {essid}", "format-ethernet": "󰀂 Wired", "format-disconnected": "󰤮 Offline",
         "tooltip-format-wifi": "{essid} ({frequency} GHz)",
         "interval": 5,
-        "on-click": "plasma-settings -s -m kcm_mobile_wifi",
+        "on-click": "kcmshell6 kcm_mobile_wifi",
         "on-click-right": "kitty --class tb321fu.float -e nmtui"
     },
     "bluetooth": {
         "format": "", "format-off": "󰂲", "format-disabled": "󰂲", "format-connected": "󰂱 {num_connections}", "format-no-controller": "",
-        "on-click": "plasma-settings -s -m kcm_bluetooth",
+        "on-click": "kcmshell6 kcm_bluetooth",
         "on-click-right": "kitty --class tb321fu.float -e bluetui"
     },
     "battery": {
