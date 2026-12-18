@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Automatic brightness on/off
+Comment=Turn brightness from the light sensor on or off
+Exec=sh -c 'tb321fu-autobrightness toggle; if [ "$(tb321fu-autobrightness status)" = true ]; then m=on; else m=off; fi; notify-send -i display-brightness "Automatic brightness $m"'
+Icon=display-brightness
+Categories=Settings;

@@ -16,7 +16,7 @@
 
     "custom/launcher":    { "format": "󰣇", "on-click": "tb321fu-apps", "tooltip-format": "Applications" },
     "custom/keyboard":    { "format": "󰌌", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
-    "custom/rotate":      { "format": "󰑵", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
+    "custom/rotate":      { "exec": "tb321fu-autorotate status", "return-type": "json", "interval": "once", "signal": 8, "on-click": "tb321fu-autorotate toggle" },
     "custom/personalize": { "format": "󰸉", "on-click": "tb321fu-personalize", "tooltip-format": "Wallpaper and transparency" },
     "custom/close":       { "format": "󰅖", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
 

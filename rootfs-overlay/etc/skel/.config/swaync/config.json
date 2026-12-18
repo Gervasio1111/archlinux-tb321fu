@@ -37,6 +37,18 @@
           "update-command": "sh -c 'bluetoothctl show | grep -q \"Powered: yes\" && echo true || echo false'"
         },
         { "label": "󰑵  Rotate", "command": "tb321fu-rotate" },
+        {
+          "label": "󰑵  Auto-rotate",
+          "type": "toggle",
+          "command": "sh -c '[ \"$SWAYNC_TOGGLE_STATE\" = true ] && tb321fu-autorotate on || tb321fu-autorotate off'",
+          "update-command": "tb321fu-autorotate enabled"
+        },
+        {
+          "label": "󰃠  Auto-brightness",
+          "type": "toggle",
+          "command": "sh -c '[ \"$SWAYNC_TOGGLE_STATE\" = true ] && tb321fu-autobrightness on || tb321fu-autobrightness off'",
+          "update-command": "tb321fu-autobrightness status"
+        },
         { "label": "󰌌  Keyboard", "command": "sh -c 'swaync-client -cp; linuxkeyboard'" },
         { "label": "󰤢  Networks", "command": "sh -c 'swaync-client -cp; kitty --class tb321fu.float -e nmtui'" },
         { "label": "󰂱  Devices", "command": "sh -c 'swaync-client -cp; kitty --class tb321fu.float -e bluetui'" },

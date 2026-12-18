@@ -3,7 +3,7 @@
 # pacman repository ("tb321fu") from them.
 #
 # Usage (as root, on aarch64): build-packages.sh OUT_REPO_DIR [PACKAGE...]
-# Default packages, in build order: firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass
+# Default packages, in build order: firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass libssc hexagonrpc
 #
 # Environment: WORK_DIR (default: out/work), ALARM_TARBALL_URL, REPO_NAME (tb321fu),
 #   BASE_REPO_DIR: an existing repository (the published release); its packages
@@ -20,7 +20,7 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd -P)
 OUT=${1:?usage: $0 OUT_REPO_DIR [PACKAGE...]}
 shift
 PACKAGES=("$@")
-[ "${#PACKAGES[@]}" -gt 0 ] || PACKAGES=(firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass)
+[ "${#PACKAGES[@]}" -gt 0 ] || PACKAGES=(firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass libssc hexagonrpc)
 WORK_DIR=${WORK_DIR:-$REPO_ROOT/out/work}
 REPO_NAME=${REPO_NAME:-tb321fu}
 

@@ -14,7 +14,7 @@ on:
       packages:
         description: Packages to build, in order (pkgbuilds/<name>); "none" reuses the ones in the tb321fu-repo release
         type: string
-        default: firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass
+        default: firmware-tb321fu linux-tb321fu linuxkeyboard hyprgrass libssc hexagonrpc
       release_tag:
         description: Release for the images (empty = tb321fu-<run number>)
         type: string
@@ -45,7 +45,7 @@ env:
   # Desktop and device packages for the image; ones the repositories do not
   # have for aarch64 are listed in MISSING-PACKAGES.txt and skipped.
   IMAGE_PACKAGES: >-
-    linux-tb321fu firmware-tb321fu linuxkeyboard hyprgrass
+    linux-tb321fu firmware-tb321fu linuxkeyboard hyprgrass libssc hexagonrpc
     linux-firmware-qcom linux-firmware-atheros
     base-devel git cmake meson cpio
     sudo networkmanager openssh nano vim less man-db bash-completion

@@ -1,0 +1,78 @@
+#!/bin/bash
+# Screen brightness from the ambient light sensor (iio-sensor-proxy, SSC), for
+# Hyprland and Plasma. Changes are smoothed; changing the brightness by hand
+# pauses it for 10 minutes.
+#   tb321fu-autobrightness [run]       (Hyprland autostart, Plasma autostart)
+#   tb321fu-autobrightness toggle|on|off|status
+# Curve: TB321FU_BRIGHTNESS_MIN / _MAX (percent) in ~/.config/tb321fu/autobrightness.conf
+set -u
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}/tb321fu
+state=$cfg/autobrightness
+enabled() { [ "$(cat "$state" 2>/dev/null)" != off ]; }
+set_state() { mkdir -p "$cfg"; echo "$1" > "$state"; }
+
+case ${1:-run} in
+    toggle) if enabled; then set_state off; else set_state on; fi; exit 0 ;;
+    on|off) set_state "$1"; exit 0 ;;
+    status) if enabled; then echo true; else echo false; fi; exit 0 ;;
+    run) ;;
+    *) echo "usage: ${0##*/} [run|toggle|on|off|status]" >&2; exit 2 ;;
+esac
+
+exec 9> "${XDG_RUNTIME_DIR:-/tmp}/tb321fu-autobrightness.lock"
+flock -n 9 || exit 0
+
+TB321FU_BRIGHTNESS_MIN=4
+TB321FU_BRIGHTNESS_MAX=100
+# shellcheck disable=SC1091
+[ -r "$cfg/autobrightness.conf" ] && . "$cfg/autobrightness.conf"
+
+bl=${TB321FU_BACKLIGHT_ROOT:-/sys/class/backlight}
+dev=
+for d in "$bl"/*; do [ -e "$d/max_brightness" ] && { dev=${d##*/}; break; }; done
+[ -n "$dev" ] || { echo "${0##*/}: no backlight" >&2; exit 1; }
+max=$(cat "$bl/$dev/max_brightness")
+cur() { cat "$bl/$dev/brightness"; }
+
+# Percent from lux on a log scale: 0 lux -> MIN, ~10 lux -> 30 %, ~100 -> 55 %,
+# ~1000 -> 80 %, ~10000 -> MAX.
+target_of() {
+    awk -v l="$1" -v m="$max" -v lo="$TB321FU_BRIGHTNESS_MIN" -v hi="$TB321FU_BRIGHTNESS_MAX" 'BEGIN {
+        if (l < 0) l = 0
+        p = 5 + 25 * log(l + 1) / log(10)
+        if (p < lo) p = lo; if (p > hi) p = hi
+        printf "%d\n", m * p / 100 + 0.5 }'
+}
+
+last_set=
+paused_until=0
+avg=
+while :; do
+    stdbuf -oL monitor-sensor --light 2>/dev/null | while IFS= read -r line; do
+        case $line in
+            *"Light changed: "*) lux=${line##*changed: } ;;
+            *"Has ambient light sensor (value: "*) lux=${line##*value: } ;;
+            *) continue ;;
+        esac
+        lux=${lux%% *}; lux=${lux%%,*}
+        enabled || { last_set=; continue; }
+        now=$(date +%s)
+        c=$(cur)
+        # Someone else (a slider, a key, idle dimming) changed it: step aside.
+        if [ -n "$last_set" ] && [ $(( c > last_set ? c - last_set : last_set - c )) -gt $(( max / 50 )) ]; then
+            paused_until=$(( now + 600 )); last_set=
+        fi
+        [ "$now" -lt "$paused_until" ] && continue
+        # Smooth the readings, then move only on a clear change (4 %).
+        avg=$(awk -v a="${avg:-$lux}" -v l="$lux" 'BEGIN { printf "%.2f\n", a * 0.6 + l * 0.4 }')
+        t=$(target_of "$avg")
+        [ $(( t > c ? t - c : c - t )) -le $(( max / 25 )) ] && { last_set=$c; continue; }
+        # Fade over ~0.8 s.
+        for i in 1 2 3 4 5 6 7 8; do
+            brightnessctl -q -d "$dev" set $(( c + (t - c) * i / 8 )) || break
+            sleep 0.1
+        done
+        last_set=$(cur)
+    done
+    sleep 5
+done
