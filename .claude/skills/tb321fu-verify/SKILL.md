@@ -103,6 +103,7 @@ GitHub account: always the **Gervasio1111** token, never the PC's active gh acco
 | gestures never loaded | hyprpm had to compile hyprgrass on the tablet (network, compiler, headers) | hyprgrass package built in CI for the exact Hyprland; verify checks it |
 | no sound, no Bluetooth in Plasma | Arch's alsa-ucm-conf has no TB321FU profile; bluedevil missing | Armada's UCM and WirePlumber files in the overlay, bluedevil; verify checks UCM includes and bluedevil |
 | pen ignored by Plasma/Hyprland | libinput rejects a tablet without axis resolution (journal: "missing tablet capabilities: resolution"); the pen only scans in the BOE 120 Hz class | 0901 sets the resolution, 61-tb321fu-pen.rules too; no calibration matrix: KWin rotates the pen with the output, like touch |
+| pen hold or button click lands in the wrong place | KWin gives the pen its own cursor; a uinput mouse clicks at the mouse pointer | click with the pen's own BTN_STYLUS and let KWin rebind it (kcminputrc [ButtonRebinds][TabletTool][TB321FU Pen] 331=MouseButton,273); kwriteconfig6 needs --notify, and KWin may only load it at login |
 | touch scroll inverted in the launcher | fuzzel's touch scrolling | nwg-drawer (GTK) as the touch launcher, fuzzel only on SUPER+D |
 
 - swaync config: validate against /etc/xdg/swaync/configSchema.json (alarm-pkg.sh get swaync ...) with jsonschema; its root has additionalProperties=false.

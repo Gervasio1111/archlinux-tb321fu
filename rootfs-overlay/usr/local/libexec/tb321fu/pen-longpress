@@ -5,6 +5,7 @@
 # than MOVE_MM (then the stroke starts where the tip landed) or lifts (a tap).
 # If it stays still for HOLD_MS, a virtual mouse clicks the right button at
 # the pointer instead, and the rest of that touch is dropped.
+# The pen's Bluetooth button becomes the same barrel button.
 # Settings: /etc/tb321fu/pen.conf (HOLD_MS=0 turns the hold off).
 # Started per device by udev (61-tb321fu-pen.rules).
 import fcntl, os, select, struct, sys, time
@@ -20,10 +21,11 @@ UI_SET_ABSBIT, UI_SET_PROPBIT = 0x40045567, 0x4004556E
 UI_DEV_SETUP, UI_DEV_CREATE, UI_ABS_SETUP = 0x405C5503, 0x5501, 0x401C5504
 EVIOCGRAB, INPUT_PROP_DIRECT = 0x40044590, 1
 EVENT = struct.Struct("qqHHi")
+BLE_BUTTON_NAME, BLE_BUTTON_KEY = "Lenovo Tab Pen Plus Consumer Control", 240
 
 
 def conf():
-    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus2"}
+    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus"}
     try:
         for line in open("/etc/tb321fu/pen.conf"):
             k, _, v = line.partition("=")
@@ -79,7 +81,42 @@ class Pen:
         fcntl.ioctl(self.src, EVIOCGRAB, 1)
         self.val = {}            # latest value of each axis
         self.state = "up"        # up, pending (tip held back), down, held (right click sent)
+        self.btn, self.btn_scan = None, 0.0
         self.t0 = self.x0 = self.y0 = self.pmax = 0
+
+    def open_button(self):
+        # The pen's one button reaches the host only over Bluetooth, as a
+        # meaningless consumer key (HID 0x0c0602, KEY_UNKNOWN), and rarely:
+        # the pen seems to need Lenovo's setup. Re-emit it as the pen's
+        # barrel button, so it clicks at the pen like the hold does.
+        self.btn_scan = time.monotonic() + 3.0
+        for d in os.listdir("/sys/class/input"):
+            try:
+                with open("/sys/class/input/%s/device/name" % d) as f:
+                    if f.read().strip() != BLE_BUTTON_NAME or not d.startswith("event"):
+                        continue
+                fd = os.open("/dev/input/" + d, os.O_RDONLY | os.O_NONBLOCK)
+                fcntl.ioctl(fd, EVIOCGRAB, 1)
+                self.btn = fd
+                return
+            except OSError:
+                continue
+
+    def read_button(self):
+        try:
+            data = os.read(self.btn, EVENT.size * 64)
+        except BlockingIOError:
+            return
+        except OSError:
+            data = b""
+        if not data:  # the pen disconnected
+            os.close(self.btn)
+            self.btn = None
+            return
+        for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
+            _, _, t, c, v = EVENT.unpack_from(data, i)
+            if t == EV_KEY and c == BLE_BUTTON_KEY and v in (0, 1):
+                self.send([(EV_KEY, 0x14B, v)])
 
     def send(self, events):
         if not events:
@@ -168,12 +205,20 @@ class Pen:
     def run(self):
         events = []
         while True:
-            timeout = None
+            timeout = 3.0  # look for the pen's Bluetooth button now and then
             if self.state == "pending":
                 timeout = max(0.0, self.t0 + self.hold - time.monotonic())
-            if not select.select([self.src], [], [], timeout)[0]:
+            if self.btn is None and time.monotonic() >= self.btn_scan:
+                self.open_button()
+            fds = [self.src] + ([self.btn] if self.btn is not None else [])
+            ready = select.select(fds, [], [], timeout)[0]
+            if not ready:
                 if self.state == "pending":
                     self.right_click()
+                continue
+            if self.btn in ready:
+                self.read_button()
+            if self.src not in ready:
                 continue
             data = os.read(self.src, EVENT.size * 64)
             if not data:
