@@ -111,7 +111,7 @@ Set the pen axis resolution: without it libinput ignores the pen
  #if NVT_TOUCH_ESD_PROTECT
  #include <linux/jiffies.h>
  #endif /* #if NVT_TOUCH_ESD_PROTECT */
-@@ -1141,7 +1225,12 @@
+@@ -1141,7 +1225,16 @@
  */
  		// parse and handle pen report
  		pen_format_id = point_data[66];
@@ -119,13 +119,17 @@ Set the pen axis resolution: without it libinput ignores the pen
 +		if (pen_format_id != 0xFF && pen_format_id != 0x01 && pen_dump)
 +			printk_ratelimited(KERN_INFO "[NVT-ts-spi] pen frame %*ph\n", PEN_DATA_LEN, &point_data[66]);
 +		if (pen_format_id == 0xF1) {
-+			/* Pen ID packet (Lenovo firmware): no coordinates. */
-+			release_pen_event();
++			/*
++			 * Pen ID packet (Lenovo firmware): no coordinates. The
++			 * firmware interleaves it with coordinate frames while
++			 * the pen is down, so keep the pen state; 0xFF frames
++			 * still release it when the pen leaves.
++			 */
 +		} else if (pen_format_id != 0xFF) {
  			if (pen_format_id == 0x01) {
  				// report pen data
  				pen_x = (uint32_t)(point_data[67] << 8) + (uint32_t)(point_data[68]);
-@@ -1231,12 +1320,22 @@
+@@ -1231,12 +1324,22 @@
  
  	buf[0] = EVENT_MAP_HOST_CMD;
  	buf[1] = 0x7B;
@@ -149,7 +153,7 @@ Set the pen axis resolution: without it libinput ignores the pen
  	NVT_LOG("pen charge state is %s, %s pen input device\n",
  	ts->pen_is_charge ? "ENABLE" : "DISABLE",
  	disable ? "DISABLE" : "ENABLE");
-@@ -1513,6 +1612,16 @@
+@@ -1513,6 +1616,16 @@
  		input_set_abs_params(ts->pen_input_dev, ABS_DISTANCE, 0, PEN_DISTANCE_MAX, 0, 0);
  		input_set_abs_params(ts->pen_input_dev, ABS_TILT_X, PEN_TILT_MIN, PEN_TILT_MAX, 0, 0);
  		input_set_abs_params(ts->pen_input_dev, ABS_TILT_Y, PEN_TILT_MIN, PEN_TILT_MAX, 0, 0);
