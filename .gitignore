@@ -8,3 +8,4 @@ pkgbuilds/*/pkg/
 pkgbuilds/*/*.pkg.tar.zst
 pkgbuilds/*/linux-*.tar.xz
 pkgbuilds/firmware-tb321fu/*.tar.gz
+__pycache__/
