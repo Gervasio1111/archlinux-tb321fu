@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-# Rotate the internal screen 90 degrees; touch and pen follow. The rotation
-# itself is tb321fu_rotate() in ~/.config/hypr/hyprland.lua (Hyprland 0.57+),
-# which also locks auto-rotate (tb321fu-autorotate).
-exec hyprctl dispatch 'tb321fu_rotate()'
