@@ -101,7 +101,8 @@ GitHub account: always the **Gervasio1111** token, never the PC's active gh acco
 | ABL drops slot after 7 boots | no mark-boot-successful | overlay service |
 | Hyprland ignored the config | 0.57 reads hyprland.lua, not .conf | check.sh + verify-rootfs Hyprland checks |
 | gestures never loaded | hyprpm had to compile hyprgrass on the tablet (network, compiler, headers) | hyprgrass package built in CI for the exact Hyprland; verify checks it |
-| no sound, no Bluetooth or pen in Plasma | Arch's alsa-ucm-conf has no TB321FU profile; bluedevil missing; KWin does not rotate the pen | Armada's UCM and WirePlumber files in the overlay, bluedevil, pen matrix in /etc/xdg/kcminputrc; verify checks UCM includes and bluedevil |
+| no sound, no Bluetooth in Plasma | Arch's alsa-ucm-conf has no TB321FU profile; bluedevil missing | Armada's UCM and WirePlumber files in the overlay, bluedevil; verify checks UCM includes and bluedevil |
+| pen ignored by Plasma/Hyprland | libinput rejects a tablet without axis resolution (journal: "missing tablet capabilities: resolution"); the pen only scans in the BOE 120 Hz class | 0901 sets the resolution, 61-tb321fu-pen.rules too; no calibration matrix: KWin rotates the pen with the output, like touch |
 | touch scroll inverted in the launcher | fuzzel's touch scrolling | nwg-drawer (GTK) as the touch launcher, fuzzel only on SUPER+D |
 
 - swaync config: validate against /etc/xdg/swaync/configSchema.json (alarm-pkg.sh get swaync ...) with jsonschema; its root has additionalProperties=false.
