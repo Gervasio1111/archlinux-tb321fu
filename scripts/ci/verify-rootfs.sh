@@ -138,8 +138,11 @@ if pacman -Q plasma-desktop >/dev/null 2>&1; then
     for p in discover flatpak packagekit-qt6; do
         pacman -Q $p >/dev/null 2>&1 && ok "$p (app store)" || err "app store incomplete: $p not installed"
     done
-    ls /usr/share/flatpak/remotes.d/flathub.flatpakrepo /etc/flatpak/remotes.d/*.flatpakrepo 2>/dev/null | grep -q . &&
-        ok "Flathub remote" || warn "no Flathub remote: Discover shows only Arch packages"
+    if [ -f /usr/share/flatpak/remotes.d/flathub.flatpakrepo ] || compgen -G '/etc/flatpak/remotes.d/*.flatpakrepo' >/dev/null; then
+        ok "Flathub remote"
+    else
+        warn "no Flathub remote: Discover shows only Arch packages"
+    fi
 fi
 if grep -rqs "JetBrainsMono Nerd Font" "$home/.config"; then
     fc-list 2>/dev/null | grep -q "JetBrainsMono Nerd Font" && ok "JetBrainsMono Nerd Font" || err "configs use JetBrainsMono Nerd Font, not installed"

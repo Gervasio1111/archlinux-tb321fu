@@ -198,4 +198,12 @@ jobs:
           GRUB offers the BOE and CSOT panel entries.${missing}
           EOF
           gh release create "$tag" --title "TB321FU Arch Linux ARM $tag" --notes-file "$RUNNER_TEMP/notes.md" --prerelease
-          gh release upload "$tag" out/images/*
+          # Large assets sometimes time out (HTTP 408): retry each file.
+          for f in out/images/*; do
+            for try in 1 2 3 4 5; do
+              gh release upload "$tag" "$f" --clobber && break
+              [ "$try" = 5 ] && { echo "upload of $f failed 5 times" >&2; exit 1; }
+              echo "upload of $f failed (try $try), retrying in 30 s" >&2
+              sleep 30
+            done
+          done

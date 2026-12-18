@@ -105,3 +105,4 @@ GitHub account: always the **Gervasio1111** token, never the PC's active gh acco
 | touch scroll inverted in the launcher | fuzzel's touch scrolling | nwg-drawer (GTK) as the touch launcher, fuzzel only on SUPER+D |
 
 - swaync config: validate against /etc/xdg/swaync/configSchema.json (alarm-pkg.sh get swaync ...) with jsonschema; its root has additionalProperties=false.
+- verify-rootfs.sh runs with pipefail: never test with `ls a b | grep -q .` (a missing path fails the pipe); use `[ -f ]` / `compgen -G`.
