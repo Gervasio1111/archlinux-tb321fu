@@ -1,0 +1,6 @@
+Speaker/headphone/mic profile for the TB321FU, from armada-tb321fu
+system_files/usr/share/alsa/ucm2 (Arch's alsa-ucm-conf has only the SM8650
+MTP/QRD boards). The other files in rootfs-overlay/etc/{wireplumber,pipewire}
+come from the same place; 52-tb321fu.conf turns off WirePlumber's v4l2
+monitor, which hangs on the CAMSS camera nodes and leaves every audio client
+without sound.
