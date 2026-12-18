@@ -15,3 +15,9 @@ CONFIG_EXT4_FS=y
 # Input for the compositor, the virtual keyboard and the stylus
 CONFIG_INPUT_EVDEV=y
 CONFIG_INPUT_UINPUT=y
+
+# pacman 7 downloads in a Landlock sandbox ("restricting filesystem access
+# failed because Landlock is not supported by the kernel"): without it,
+# pacman -S/-Syu cannot fetch packages. CONFIG_LSM already lists landlock.
+CONFIG_SECURITY=y
+CONFIG_SECURITY_LANDLOCK=y

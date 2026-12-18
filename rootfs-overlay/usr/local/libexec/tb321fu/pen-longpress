@@ -23,7 +23,7 @@ EVENT = struct.Struct("qqHHi")
 
 
 def conf():
-    c = {"HOLD_MS": 600, "MOVE_MM": 2.0}
+    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus2"}
     try:
         for line in open("/etc/tb321fu/pen.conf"):
             k, _, v = line.partition("=")
@@ -44,7 +44,8 @@ def uinput(name, product, setup):
 
 
 class Pen:
-    def __init__(self, path, hold_ms, move_mm):
+    def __init__(self, path, hold_ms, move_mm, click):
+        self.click = click
         self.src = os.open(path, os.O_RDONLY)
         absinfo = {}
         for c in PEN_ABS:  # libinput needs a resolution: 135 units/mm, tilt 57/rad
@@ -98,6 +99,27 @@ class Pen:
         self.state = "down"
 
     def right_click(self):
+        # The click must come from the pen itself: in KWin the pen has its own
+        # cursor, and a separate mouse clicks where the mouse pointer is.
+        # stylus / stylus2: the pen's first or second barrel button;
+        # stylus-tap / stylus2-tap: that button held while the tip taps;
+        # mouse: a separate mouse (clicks at the mouse pointer).
+        if self.click.startswith("stylus"):
+            btn = 0x14C if self.click.startswith("stylus2") else 0x14B
+            pos = [(EV_ABS, ABS_X, self.x0), (EV_ABS, ABS_Y, self.y0)]
+            # libinput takes the tip from the pressure (a threshold above the
+            # pen's resting value), so a synthetic tap presses firmly; and
+            # each step gets its own moment.
+            self.send(pos + [(EV_KEY, btn, 1)])
+            time.sleep(0.03)
+            if self.click.endswith("-tap"):
+                self.send([(EV_ABS, ABS_PRESSURE, max(self.pmax, 1500)), (EV_KEY, BTN_TOUCH, 1)])
+                time.sleep(0.05)
+                self.send([(EV_ABS, ABS_PRESSURE, 0), (EV_KEY, BTN_TOUCH, 0)])
+                time.sleep(0.03)
+            self.send([(EV_KEY, btn, 0)])
+            self.state = "held"
+            return
         for v in (1, 0):
             os.write(self.mouse, EVENT.pack(0, 0, EV_KEY, BTN_RIGHT, v)
                      + EVENT.pack(0, 0, EV_SYN, 0, 0))
@@ -131,11 +153,13 @@ class Pen:
                 rest = [e for e in events if e[0] != EV_KEY or e[1] != BTN_TOUCH]
                 if rest:
                     self.send(rest)
-            else:  # hold the touch back: no tip, no pressure, no motion
+            else:
+                # Hold the touch back (no tip, no pressure) but let the pen
+                # hover where it is: KWin clicks at the pen's position.
                 rest = [e for e in events if not (e[0] == EV_KEY and e[1] == BTN_TOUCH)
-                        and not (e[0] == EV_ABS and e[1] in (ABS_X, ABS_Y, ABS_PRESSURE))]
-                if rest:
-                    self.send(rest)
+                        and not (e[0] == EV_ABS and e[1] == ABS_PRESSURE)]
+                self.send(rest + [(EV_ABS, ABS_X, self.val.get(ABS_X, self.x0)),
+                                  (EV_ABS, ABS_Y, self.val.get(ABS_Y, self.y0))])
             return
         if self.state == "held":
             return  # the right click took this touch
@@ -167,6 +191,6 @@ class Pen:
 if __name__ == "__main__":
     c = conf()
     try:
-        Pen(sys.argv[1], c["HOLD_MS"], c["MOVE_MM"]).run()
+        Pen(sys.argv[1], c["HOLD_MS"], c["MOVE_MM"], c["CLICK"]).run()
     except OSError as e:  # the touch driver went away
         print("pen-longpress: %s" % e, file=sys.stderr)
