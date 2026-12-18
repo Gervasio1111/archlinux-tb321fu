@@ -11,11 +11,13 @@ Send 0x7B <pen_status> (default 1) and then 0x7C <pen_uplink> (default 0,
 372 us), as Lenovo's Android driver for the SM8650 Yoga Tab Plus is
 documented to do; writing either module parameter re-sends both. Treat
 0xF1 frames as pen-ID packets without coordinates, and log other unknown
-pen frames (pen_dump, rate-limited).
+pen frames (pen_dump, rate-limited). host_cmd (write-only, debug) sends
+any host command and logs the 0x50 read-back, to try Lenovo's other
+commands on the device.
 
 --- a/drivers/input/touchscreen/nt36523/nt36xxx.c
 +++ b/drivers/input/touchscreen/nt36523/nt36xxx.c
-@@ -41,6 +41,48 @@
+@@ -41,6 +41,90 @@
  
  #include "nt36xxx.h"
  
@@ -61,10 +63,52 @@ pen frames (pen_dump, rate-limited).
 +module_param_cb(pen_uplink, &nvt_pen_param_ops, &pen_uplink, 0644);
 +MODULE_PARM_DESC(pen_uplink, "Pen uplink sent with host command 0x7C: 0 = 372 us, 1 = 483 us");
 +
++/*
++ * Debug: write "7a 01" (up to 8 hex bytes) to send them as one host command
++ * (event buffer 0x50) and log the bytes read back from 0x50.
++ */
++static int nvt_host_cmd_set(const char *val, const struct kernel_param *kp)
++{
++	uint8_t buf[10] = { 0 };
++	char tmp[64], *p = tmp, *tok;
++	int n = 0, ret;
++
++	strscpy(tmp, val, sizeof(tmp));
++	while ((tok = strsep(&p, " ,\n")) && n < 8) {
++		unsigned int v;
++
++		if (!*tok)
++			continue;
++		if (kstrtouint(tok, 16, &v) || v > 0xff)
++			return -EINVAL;
++		buf[1 + n++] = v;
++	}
++	if (!n || !ts || !ts->mmap)
++		return -EINVAL;
++	mutex_lock(&ts->lock);
++	ret = nvt_set_page(ts->mmap->EVENT_BUF_ADDR | EVENT_MAP_HOST_CMD);
++	if (!ret) {
++		buf[0] = EVENT_MAP_HOST_CMD;
++		ret = CTP_SPI_WRITE(ts->client, buf, n + 1);
++	}
++	if (!ret) {
++		msleep(20);
++		memset(buf, 0, sizeof(buf));
++		buf[0] = EVENT_MAP_HOST_CMD;
++		ret = CTP_SPI_READ(ts->client, buf, 4);
++	}
++	mutex_unlock(&ts->lock);
++	NVT_LOG("host_cmd %s -> ret %d, 0x50: %*ph\n", val, ret, 3, &buf[1]);
++	return ret < 0 ? ret : 0;
++}
++static const struct kernel_param_ops nvt_host_cmd_ops = { .set = nvt_host_cmd_set };
++module_param_cb(host_cmd, &nvt_host_cmd_ops, NULL, 0200);
++MODULE_PARM_DESC(host_cmd, "Debug: send hex bytes as one host command (event buffer 0x50)");
++
  #if NVT_TOUCH_ESD_PROTECT
  #include <linux/jiffies.h>
  #endif /* #if NVT_TOUCH_ESD_PROTECT */
-@@ -1141,7 +1183,12 @@
+@@ -1141,7 +1225,12 @@
  */
  		// parse and handle pen report
  		pen_format_id = point_data[66];
@@ -78,7 +122,7 @@ pen frames (pen_dump, rate-limited).
  			if (pen_format_id == 0x01) {
  				// report pen data
  				pen_x = (uint32_t)(point_data[67] << 8) + (uint32_t)(point_data[68]);
-@@ -1231,12 +1278,22 @@
+@@ -1231,12 +1320,22 @@
  
  	buf[0] = EVENT_MAP_HOST_CMD;
  	buf[1] = 0x7B;
