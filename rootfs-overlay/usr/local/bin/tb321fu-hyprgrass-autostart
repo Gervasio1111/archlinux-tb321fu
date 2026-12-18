@@ -1,27 +1,34 @@
 #!/usr/bin/env bash
-# Loads the hyprgrass plugin (touch gestures) when Hyprland starts, then reloads
-# the config: hyprland.lua only binds the gestures once hl.plugin.hyprgrass
-# exists. The plugin comes from the hyprgrass package, built for this exact
-# Hyprland version (no network, no compiler on the tablet).
+# Loads the Hyprland plugins when Hyprland starts, then reloads the config:
+# hyprland.lua only binds their gestures once hl.plugin.hyprgrass (touch
+# gestures) and hl.plugin.overview (Hyprspace, workspace overview) exist. Both
+# come from packages built for this exact Hyprland version (no network, no
+# compiler on the tablet).
 set -u
 log=${XDG_STATE_HOME:-$HOME/.local/state}/tb321fu-hyprgrass.log
 mkdir -p "$(dirname "$log")"
 exec >>"$log" 2>&1
 echo "== $(date) Hyprland $(hyprctl version -j 2>/dev/null | jq -r .tag 2>/dev/null)"
 
-notify() { command -v notify-send >/dev/null && notify-send -a hyprgrass "$@"; }
-so=/usr/lib/hyprgrass/libhyprgrass.so
+notify() { command -v notify-send >/dev/null && notify-send -a hyprland-plugins "$@"; }
 
-if [ ! -e "$so" ]; then
-    notify "Touch gestures unavailable" "The hyprgrass package is not installed."
-    exit 1
-fi
-if hyprctl plugin list 2>/dev/null | grep -qi hyprgrass; then
-    echo "already loaded"
-elif ! hyprctl plugin load "$so"; then
-    notify "Touch gestures unavailable" "hyprgrass did not load (Hyprland updated without a matching hyprgrass?). See $log"
-    exit 1
-fi
+load() { # name so what
+    if [ ! -e "$2" ]; then
+        notify "$3 unavailable" "The $1 package is not installed."
+        return 1
+    fi
+    if hyprctl plugin list 2>/dev/null | grep -qi "$1"; then
+        echo "$1 already loaded"
+    elif ! hyprctl plugin load "$2"; then
+        notify "$3 unavailable" "$1 did not load (Hyprland updated without a matching $1?). See $log"
+        return 1
+    fi
+}
+
+loaded=0
+load hyprgrass /usr/lib/hyprgrass/libhyprgrass.so "Touch gestures" && loaded=1
+load hyprspace /usr/lib/hyprspace/Hyprspace.so "Workspace overview" && loaded=1
+[ "$loaded" = 1 ] || exit 1
 hyprctl reload
 hyprctl plugin list
-echo "gestures loaded"
+echo "plugins loaded"

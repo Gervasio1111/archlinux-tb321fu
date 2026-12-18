@@ -1,0 +1,28 @@
+/* Power menu (tb321fu-power): big touch targets over a dimmed screen.
+   No "Lock": hyprlock hides the on-screen keyboard. */
+window {
+    background-color: rgba(10, 12, 18, 0.80);
+}
+#outer-box {
+    margin: 0px;
+}
+#inner-box {
+    background-color: rgba(30, 33, 45, 0.92);
+    border-radius: 24px;
+    padding: 24px;
+}
+button, image {
+    background: none;
+    border-style: none;
+    box-shadow: none;
+    color: #e6e6ef;
+}
+button {
+    padding: 22px 28px;
+    margin: 6px;
+    border-radius: 18px;
+    font-size: 20px;
+}
+button:hover, button:active {
+    background-color: rgba(255, 255, 255, 0.12);
+}

@@ -144,6 +144,15 @@ hl.window_rule({
     center = true,
     size = { 1000, 650 },
 })
+-- Plasma Mobile's settings pages (Wi-Fi, Bluetooth from the bar): touch-sized,
+-- floating, phone-shaped.
+hl.window_rule({
+    name = "tb321fu-settings",
+    match = { class = "^(org\\.kde\\.mobile\\.plasmasettings)$" },
+    float = true,
+    center = true,
+    size = { 760, 900 },
+})
 
 ---------------- hyprgrass (touch gestures) ----------------
 -- hl.plugin.hyprgrass exists once the plugin is loaded; the autostart script
@@ -163,6 +172,11 @@ if hl.plugin.hyprgrass then
     hg.bind({ pattern = { kind = "edge", origin = "u", direction = "d" }, action = hl.dsp.exec_cmd(launcher) })
     -- The right edge is left to the workspace swipe; the control centre
     -- (Wi-Fi, Bluetooth, volume, brightness...) opens from the bar.
+    -- 3 fingers up: workspace overview (Hyprspace); tap a workspace or window.
+    if hl.plugin.overview then
+        hg.bind({ pattern = { kind = "swipe", fingers = 3, direction = "up" },
+                  action = function() hl.plugin.overview.toggle() end })
+    end
     -- 4 fingers down: close the window; 4 fingers up: fullscreen
     hg.bind({ pattern = { kind = "swipe", fingers = 4, direction = "down" }, action = hl.dsp.window.close() })
     hg.bind({ pattern = { kind = "swipe", fingers = 4, direction = "up" }, action = hl.dsp.window.fullscreen() })
@@ -180,6 +194,9 @@ hl.bind(mod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + D", hl.dsp.exec_cmd("fuzzel"))
 hl.bind(mod .. " + A", hl.dsp.exec_cmd(launcher))
 hl.bind(mod .. " + N", hl.dsp.exec_cmd("swaync-client -t -sw"))
+if hl.plugin.overview then
+    hl.bind(mod .. " + TAB", function() hl.plugin.overview.toggle() end)
+end
 hl.bind(mod .. " + Q", hl.dsp.window.close())
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
 hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
