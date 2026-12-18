@@ -1,0 +1,44 @@
+From: archlinux-tb321fu
+Subject: [PATCH] input: nt36523: log and parse TB321FU pen frames of unknown format
+
+With the BOE panel in its 120 Hz class the touch firmware sends pen frames
+(none in the 165 Hz class), but with a format id the GUF296 parser does not
+know ("Unknown pen format id!"), so nothing reaches NVTCapacitivePen.
+nt36523_ts.pen_dump logs their raw pen block (rate-limited) and
+nt36523_ts.pen_any_format parses them with the 0x01 layout; both default on
+while the format is worked out.
+
+--- a/drivers/input/touchscreen/nt36523/nt36xxx.c
++++ b/drivers/input/touchscreen/nt36523/nt36xxx.c
+@@ -41,6 +41,19 @@
+ 
+ #include "nt36xxx.h"
+ 
++/*
++ * TB321FU: with the BOE panel out of its 165 Hz class the firmware sends pen
++ * frames whose format id is neither 0x01 nor 0xF0. pen_dump logs the raw
++ * 14-byte pen block of such frames (rate-limited); pen_any_format parses them
++ * with the 0x01 layout.
++ */
++static bool pen_dump = true;
++module_param(pen_dump, bool, 0644);
++MODULE_PARM_DESC(pen_dump, "Log pen frames with an unknown format id (rate-limited)");
++static bool pen_any_format = true;
++module_param(pen_any_format, bool, 0644);
++MODULE_PARM_DESC(pen_any_format, "Parse pen frames with an unknown format id as format 0x01");
++
+ #if NVT_TOUCH_ESD_PROTECT
+ #include <linux/jiffies.h>
+ #endif /* #if NVT_TOUCH_ESD_PROTECT */
+@@ -1141,8 +1154,10 @@
+ */
+ 		// parse and handle pen report
+ 		pen_format_id = point_data[66];
++		if (pen_format_id != 0xFF && pen_format_id != 0x01 && pen_format_id != 0xF0 && pen_dump)
++			printk_ratelimited(KERN_INFO "[NVT-ts-spi] pen frame %*ph\n", PEN_DATA_LEN, &point_data[66]);
+ 		if (pen_format_id != 0xFF) {
+-			if (pen_format_id == 0x01) {
++			if (pen_format_id == 0x01 || (pen_any_format && pen_format_id != 0xF0)) {
+ 				// report pen data
+ 				pen_x = (uint32_t)(point_data[67] << 8) + (uint32_t)(point_data[68]);
+ 				pen_y = (uint32_t)(point_data[69] << 8) + (uint32_t)(point_data[70]);
