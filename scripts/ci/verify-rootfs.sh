@@ -169,7 +169,7 @@ fi
 if [ -f /etc/systemd/system/tb321fu-sns-init.service ]; then
     command -v hexagonrpcd >/dev/null && ok "hexagonrpcd ($(pacman -Q hexagonrpc 2>/dev/null))" ||
         err "tb321fu-sns-init needs hexagonrpcd (package hexagonrpc), not installed"
-    [ -x /usr/local/libexec/tb321fu/sns-init ] || err "/usr/local/libexec/tb321fu/sns-init missing or not executable"
+    for f in sns-init wait-ssc; do [ -x /usr/local/libexec/tb321fu/$f ] || err "/usr/local/libexec/tb321fu/$f missing or not executable"; done
     [ -d /usr/share/qcom/sm8650/Lenovo/tb321fu/sensors/config ] &&
         ok "SSC sensor configuration ($(ls /usr/share/qcom/sm8650/Lenovo/tb321fu/sensors/config | wc -l) files)" ||
         err "no /usr/share/qcom/sm8650/Lenovo/tb321fu/sensors/config: the SSC has no sensor list"

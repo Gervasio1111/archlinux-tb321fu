@@ -1,0 +1,11 @@
+#!/bin/bash
+# Lenovo TB321FU: wait until the SSC lists the accelerometer. hexagonrpcd
+# (tb321fu-sns-init) starts it a few seconds after boot; iio-sensor-proxy
+# started earlier finds no sensors, exits, and nothing starts it again, so
+# Plasma never rotates and nothing reads the light sensor.
+for _ in $(seq 1 30); do
+    timeout 4 ssccli --sensor accelerometer --timeout 2 2>/dev/null | grep -q measurement && exit 0
+    sleep 2
+done
+echo "tb321fu wait-ssc: no accelerometer from the SSC after 60 s" >&2
+exit 0
