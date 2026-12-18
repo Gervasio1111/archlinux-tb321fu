@@ -7,7 +7,7 @@
 pkgbase=linux-tb321fu
 pkgname=("$pkgbase" "$pkgbase-headers")
 pkgver=7.2.6
-pkgrel=1
+pkgrel=2
 pkgdesc='Linux for the Lenovo Legion Y700 2025 (TB321FU), with the Armada patch series'
 url='https://github.com/enij90/armada-tb321fu'
 arch=(aarch64)
@@ -27,9 +27,11 @@ source=(
   tb321fu-boot-sync
   tb321fu-boot.conf
   95-tb321fu-boot-sync.hook
+  0900-tb321fu-panel-class-parameter.patch
 )
 sha256sums=("$_linux_sha256"
             "$_armada_src_sha256"
+            SKIP
             SKIP
             SKIP
             SKIP
@@ -73,6 +75,12 @@ prepare() {
     n=$((n + 1))
   done < "$armada/patches/series"
   echo "  $n patches applied"
+
+  # This repository's own patches, after the Armada series.
+  for p in "$srcdir"/09[0-9][0-9]-*.patch; do
+    echo "  $(basename "$p")"
+    patch -p1 --batch --forward -F0 --no-backup-if-mismatch < "$p"
+  done
 
   echo "Adding the TB321FU device trees..."
   local qcom=arch/arm64/boot/dts/qcom dtb

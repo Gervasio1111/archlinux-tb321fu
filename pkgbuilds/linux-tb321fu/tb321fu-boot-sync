@@ -26,6 +26,7 @@ ROOTFLAGS=${ROOTFLAGS:-}
 KARGS=${KARGS:-rw rootwait efi=novamap console=tty1 fbcon=map:0}
 PANEL=${PANEL:-boe}
 TIMEOUT=${TIMEOUT:-3}
+PANEL_CLASSES=${PANEL_CLASSES:-}
 SUPER=${SUPER:-/dev/disk/by-partlabel/super}
 GRUB_CFG=${GRUB_CFG:-boot/grub/grub.cfg}
 PKGBASE=${PKGBASE:-linux-tb321fu}
@@ -103,6 +104,10 @@ write_cfg() { # default-slot [previous-slot]
         entry "$1" "$PANEL" ""
         [ -n "${2:-}" ] && entry "$2" "$PANEL" " (previous)"
         entry "$1" "$alt" " ($(echo "$alt" | tr a-z A-Z) panel)"
+        local c
+        for c in $PANEL_CLASSES; do
+            KARGS="$KARGS panel_novatek_nt36523.kirby_boe_class=$c" entry "$1" boe " (BOE panel, $c Hz class)"
+        done
         printf 'menuentry "Power off" {\n    halt\n}\n'
     } > "$cfg.new"
     sync "$cfg.new"
