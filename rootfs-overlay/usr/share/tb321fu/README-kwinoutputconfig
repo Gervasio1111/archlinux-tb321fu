@@ -1,0 +1,8 @@
+kwinoutputconfig-greeter.json is the file KWin itself wrote for the SDDM
+greeter on a TB321FU (BOE panel), with only "transform" changed to
+"Rotated270" (landscape, the same way up as Hyprland's transform 3). The image
+build installs it as /var/lib/sddm/.config/kwinoutputconfig.json, owned by
+sddm. /etc/skel/.config/kwinoutputconfig.json is the one Plasma wrote after
+the user turned the screen to landscape (scale 2.2). A hand-written file
+(tb321fu-8) left the greeter black: regenerate these from the device, do not
+write them by hand.

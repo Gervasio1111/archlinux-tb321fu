@@ -3,7 +3,7 @@
 
 pkgname=linuxkeyboard
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Floating on-screen keyboard and touchpad for Wayland (GTK4, layer-shell, uinput)'
 arch=(aarch64 x86_64)
 license=('LicenseRef-unspecified')  # o projeto ainda não tem licença
