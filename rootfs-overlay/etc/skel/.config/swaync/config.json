@@ -19,7 +19,7 @@
   "hide-on-clear": false,
   "hide-on-action": true,
   "text-empty": "No notifications",
-  "widgets": ["buttons-grid", "volume", "slider", "mpris", "title", "dnd", "notifications"],
+  "widgets": ["buttons-grid", "volume", "backlight", "mpris", "title", "dnd", "notifications"],
   "widget-config": {
     "buttons-grid": {
       "buttons-per-row": 4,
@@ -68,13 +68,11 @@
       "expand-button-label": "",
       "collapse-button-label": ""
     },
-    "slider": {
+    "backlight": {
       "label": "󰃠",
-      "cmd_setter": "brightnessctl -q set $value%",
-      "cmd_getter": "sh -c 'brightnessctl -m | cut -d, -f4 | tr -d %'",
-      "min": 0,
-      "max": 100,
-      "min_limit": 5
+      "device": "ktz8866-backlight",
+      "subsystem": "backlight",
+      "min": 5
     },
     "mpris": { "autohide": true, "show-album-art": "always" },
     "title": { "text": "Notifications", "clear-all-button": true, "button-text": "Clear all" },

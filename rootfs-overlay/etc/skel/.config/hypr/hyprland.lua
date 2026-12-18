@@ -128,8 +128,12 @@ hl.config({
         follow_mouse = 1,
         touchpad = { natural_scroll = true },
     },
-    -- Native: swipe workspaces with touch.
+    -- Native: swipe workspaces with touch (from the left or right edge).
     gestures = { workspace_swipe_touch = true },
+    -- Show the cursor for the pen. The hardware cursor plane does not show on
+    -- this panel (msm, rotated output): draw it in software. A finger touch
+    -- would also hide it until a mouse moves, and the pen does not count.
+    cursor = { no_hardware_cursors = 1, hide_on_touch = false, hide_on_tablet = false },
 })
 
 -- Settings windows opened from the bar (Wi-Fi, Bluetooth, sound) float centred.
@@ -157,8 +161,8 @@ if hl.plugin.hyprgrass then
     hg.bind({ pattern = { kind = "edge", origin = "d", direction = "u" }, action = hl.dsp.exec_cmd(keyboard) })
     -- Swipe down from the top edge: app launcher
     hg.bind({ pattern = { kind = "edge", origin = "u", direction = "d" }, action = hl.dsp.exec_cmd(launcher) })
-    -- Swipe left from the right edge: control centre (Wi-Fi, Bluetooth, volume, brightness...)
-    hg.bind({ pattern = { kind = "edge", origin = "r", direction = "l" }, action = hl.dsp.exec_cmd("swaync-client -t -sw") })
+    -- The right edge is left to the workspace swipe; the control centre
+    -- (Wi-Fi, Bluetooth, volume, brightness...) opens from the bar.
     -- 4 fingers down: close the window; 4 fingers up: fullscreen
     hg.bind({ pattern = { kind = "swipe", fingers = 4, direction = "down" }, action = hl.dsp.window.close() })
     hg.bind({ pattern = { kind = "swipe", fingers = 4, direction = "up" }, action = hl.dsp.window.fullscreen() })
