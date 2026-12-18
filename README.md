@@ -1,34 +1,82 @@
-# Arch Linux ARM para o Lenovo Legion Y700 2025 (TB321FU)
+# Arch Linux ARM for the Lenovo Legion Y700 2025 (TB321FU)
 
-Hyprland + hyprgrass, KDE Plasma, caneta Lenovo e o teclado virtual LinuxKeyboard. Ver [PLANO.md](PLANO.md).
+An Arch Linux ARM image for the Lenovo Legion Y700 2025 tablet (TB321FU,
+Snapdragon 8 Gen 3 / SM8650), built entirely by GitHub Actions. It boots
+with the UEFI loader from [ArmadaOS](https://github.com/ArmadaOS-Freedom)
+and uses its kernel patch series, with tablet-specific work on top.
 
-## Estrutura
+Two desktops ship side by side, chosen at the login screen:
 
-| Pasta | O que é |
+- **Hyprland** with touch gestures (hyprgrass), a touch-friendly bar and
+  app drawer, and an Omarchy-inspired look;
+- **KDE Plasma** with Discover and Flathub, Bluetooth, sound and an
+  on-screen keyboard.
+
+## Features
+
+| Area | Status |
 |---|---|
-| `pkgbuilds/linux-tb321fu` | Kernel 7.2.6 com os patches e DTS do Armada, mais o `tb321fu-boot-sync` (GRUB na partição `super`) |
-| `pkgbuilds/firmware-tb321fu` | Firmware proprietário do tablet (descarregado no build, com SHA-256 fixo) |
-| `pkgbuilds/linuxkeyboard` | Pacote do teclado virtual |
-| `linuxkeyboard/` | Código do teclado virtual (Rust + GTK4) |
-| `scripts/ci/` | Scripts de build: pacotes, `userdata`, `super.img` |
-| `.github/workflows/build.yml` | Workflow do GitHub Actions |
-| `rootfs-overlay/` | (opcional) ficheiros copiados por cima do sistema no fim, ex. configs do Hyprland |
+| Display | BOE and CSOT panels, 165 Hz by default; GRUB entries for the other panel and for the BOE 120 Hz class |
+| Touch | 10-point touch; follows screen rotation in both desktops |
+| Pen (Lenovo Tab Pen Plus) | Works in the **BOE 120 Hz class** GRUB entry: position, pressure, tilt, hover. Not yet in the 165 Hz class (see Known issues) |
+| On-screen keyboard | [LinuxKeyboard](linuxkeyboard/) (Rust + GTK4) in Hyprland; plasma-keyboard in Plasma, on the login and lock screens |
+| Auto-rotation | Accelerometer through the Qualcomm sensor hub (SSC): KWin rotates on its own, Hyprland through `tb321fu-autorotate`; the login screen starts in landscape |
+| Auto-brightness | Ambient light sensor through the SSC, `tb321fu-autobrightness` (pauses for 10 minutes after a manual change) |
+| Sensors | Accelerometer, light, proximity and compass via hexagonrpcd, libssc and iio-sensor-proxy |
+| Sound | Speakers and microphones with ArmadaOS's UCM and WirePlumber files |
+| Wi-Fi, Bluetooth | Yes |
+| USB-C | Device and host mode |
+| Boot | A/B slots with boot confirmation; GRUB on the FAT at the start of `super` |
+| Updates | `pacman -Syu` from this repository's `tb321fu-repo` release |
 
-## Como usar o workflow
+## Known issues
 
-1. Cria um repositório no GitHub com a conta que quiseres e envia para lá esta pasta. As pastas `repos/` e os `.zip` ficam de fora (`.gitignore`).
-2. Em **Actions → Build TB321FU Arch Linux ARM → Run workflow**, escolhe as opções e arranca.
-3. O workflow corre numa máquina ARM64 do GitHub (`ubuntu-24.04-arm`):
-   - compila os pacotes num chroot Arch Linux ARM limpo e publica-os na release **`tb321fu-repo`** (repositório pacman);
-   - monta o `userdata` (Arch + Hyprland + KDE + pacotes do tablet) e o `super.img` (GRUB + kernel);
-   - publica tudo numa release **`tb321fu-<n.º>`**, com as instruções de flash.
-4. A primeira build demora cerca de 2–4 horas. O limite do workflow é de 340 min.
+- The pen only digitizes in the BOE panel's 120 Hz class. Pick
+  **"(BOE panel, 120 Hz class)"** in GRUB to use it. Making it work at
+  165 Hz, as Lenovo's Android does, is in progress.
+- In the 120 Hz class the first login screen does not rotate yet.
+- Unloading the touch driver (`modprobe -r nt36523_ts`) crashes it; reboot
+  instead.
 
-O workflow usa apenas o token automático do próprio repositório (`github.token`). Não precisa de nenhuma conta configurada no PC.
+## Repository layout
 
-## Flash
+| Path | What it is |
+|---|---|
+| `pkgbuilds/linux-tb321fu` | Kernel 7.2.6 with ArmadaOS's patches and DTS, this repository's `09xx` patches (panel class, pen), and `tb321fu-boot-sync` (writes GRUB and the kernel to `super`) |
+| `pkgbuilds/firmware-tb321fu` | The tablet's proprietary firmware (downloaded at build time, fixed SHA-256) |
+| `pkgbuilds/hexagonrpc`, `pkgbuilds/libssc` | Sensor hub support |
+| `pkgbuilds/hyprgrass` | Touch gestures plugin, built for the exact Hyprland in the image |
+| `pkgbuilds/linuxkeyboard`, `linuxkeyboard/` | The on-screen keyboard |
+| `rootfs-overlay/` | Files copied over the system: Hyprland, Plasma and SDDM config, udev rules, `tb321fu-*` services and tools |
+| `scripts/ci/` | Build scripts: packages, `userdata`, `super.img`, image checks |
+| `scripts/check.sh` | Local checks run before every push |
+| `.github/workflows/build.yml` | The GitHub Actions workflow |
 
-Das releases: `boot.img` (o carregador UEFI do Armada), `super.img` e `userdata.simg.part*`.
+## Building
+
+1. Fork or push this repository to GitHub. `repos/` and the `.zip` files are
+   left out by `.gitignore`.
+2. Open **Actions → Build TB321FU Arch Linux ARM → Run workflow**.
+   - `packages`: packages to build, in order; `none` reuses the ones already
+     in the `tb321fu-repo` release.
+   - `build_images`: when off, only packages are built and published.
+   - The default user's name and password are workflow inputs. The root
+     account is locked unless a root password is given.
+3. The workflow runs on a GitHub ARM64 runner (`ubuntu-24.04-arm`):
+   - it builds the packages in a clean Arch Linux ARM chroot and publishes
+     them in the **`tb321fu-repo`** release (a pacman repository);
+   - it assembles `userdata` (Arch, both desktops and the tablet packages)
+     and `super.img` (GRUB and the kernel), and checks the result;
+   - it publishes everything in a **`tb321fu-<n>`** release with flashing
+     instructions.
+4. A full build takes about 2 to 4 hours.
+
+The workflow only uses the repository's own `github.token`.
+
+## Flashing
+
+From a release, take `boot.img` (ArmadaOS's UEFI loader), `super.img` and
+`userdata.simg.part*`. On Windows:
 
 ```
 copy /b userdata.simg.part* userdata.simg
@@ -38,19 +86,51 @@ fastboot -S 700M flash userdata userdata.simg
 fastboot reboot
 ```
 
-Antes de apagar o Armada, guarda uma cópia das partições `boot_a` e `super`.
+On Linux or macOS, join the parts with `cat userdata.simg.part* > userdata.simg`.
 
-## Avisos
+Back up the `boot_a` and `super` partitions before replacing another system.
 
-- **Repositório público vs privado:**
-  - Para o tablet se atualizar com `pacman -Syu` a partir da release `tb321fu-repo`, o repositório tem de ser **público**: o pacman não se autentica no GitHub.
-  - Num repositório privado, as imagens funcionam na mesma, mas os pacotes têm de ser instalados à mão.
-- **Firmware proprietário:** o pacote `firmware-tb321fu` e as imagens contêm o firmware da Lenovo (como as releases do Armada). Num repositório público isso é redistribuí-lo.
-- **Pacotes em falta:** se o Arch Linux ARM não tiver algum pacote da lista (por exemplo o `hyprland` para aarch64), a build não falha. O pacote é saltado e aparece em `MISSING-PACKAGES.txt` e nas notas da release.
-- **Ainda não incluído:**
-  - os ficheiros de suporte do tablet (UCM de áudio, regras udev, serviços `tb321fu-*`);
-  - os sensores SSC;
-  - o hyprgrass;
-  - a config do Hyprland.
+## Notes
 
-  Ver as fases 3 e 5 do plano.
+- The repository must be **public** for `pacman -Syu` to work: pacman does
+  not authenticate to GitHub. In a private repository the images still
+  work, but packages must be installed by hand.
+- The firmware package and the images contain Lenovo's proprietary
+  firmware, as ArmadaOS's releases do.
+- If Arch Linux ARM lacks a package from the list, the build skips it and
+  lists it in `MISSING-PACKAGES.txt` and the release notes.
+
+## Changelog
+
+Highlights, newest first. The full history is in the git log.
+
+- **Pen:** libinput ignored the pen because the driver gave its axes no
+  resolution ("missing tablet capabilities: resolution"); the driver and a
+  udev rule now set it. The pen no longer flickers out of range on the
+  pen-ID frames the Lenovo firmware interleaves. It is enabled the Lenovo way
+  (host command `0x7B 1`), and KWin rotates it with the screen, like touch.
+  GRUB has a BOE 120 Hz class entry by default.
+- **Display:** BOE panel class on the kernel command line
+  (`panel_novatek_nt36523.kirby_boe_class=165|144|120`); the stock "pen
+  enable touch" panel command after display-on.
+- **Sensors:** sensor hub bring-up (hexagonrpcd, libssc, iio-sensor-proxy),
+  auto-rotation in Plasma and Hyprland, auto-brightness. Hyprland's manual
+  rotate button and gesture were removed in favour of auto-rotation.
+- **Login and lock screens:** landscape SDDM greeter with an on-screen
+  keyboard; keyboard on the Plasma lock screen; English by default.
+- **Hyprland:** Hyprland 0.57 Lua config, hyprgrass built in CI, pill-style
+  bar, control centre, touch app drawer, wallpapers and transparency,
+  keyboard drag fix.
+- **Plasma:** sound, Bluetooth, Discover with Flathub.
+- **Boot and USB:** A/B boot confirmation and USB-C host mode from ArmadaOS.
+- **CI:** package-only builds, reuse of published packages, upload retries,
+  image verification, local `check.sh`.
+
+## Credits
+
+- [ArmadaOS](https://github.com/ArmadaOS-Freedom/armadaos-freedom) and
+  [armada-tb321fu](https://github.com/enij90/armada-tb321fu): kernel
+  patches, device tree, UEFI loader, firmware, sound and sensor setup.
+- [linux-lapis](https://github.com/Lenovo-Yoga-Tab-Plus/linux-lapis): notes
+  on the Lenovo pen protocol.
+- [Arch Linux ARM](https://archlinuxarm.org/), Hyprland, hyprgrass, KDE.
