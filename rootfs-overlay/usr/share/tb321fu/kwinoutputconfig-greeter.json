@@ -11,7 +11,7 @@
                         1
                     ]
                 ],
-                "autoRotation": "InTabletMode",
+                "autoRotation": "Always",
                 "automaticBrightness": false,
                 "brightness": 1,
                 "colorPowerTradeoff": "PreferEfficiency",
