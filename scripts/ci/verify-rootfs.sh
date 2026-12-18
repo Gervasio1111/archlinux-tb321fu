@@ -151,7 +151,7 @@ if command -v Hyprland >/dev/null 2>&1; then
         fi
     fi
     # Commands the session starts or binds.
-    for c in waybar hypridle hyprpm hyprctl kitty fuzzel nwg-drawer swaybg zenity playerctl curl swaync swaync-client pavucontrol systemsettings dolphin swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl plasma-settings nwg-bar pkill notify-send jq monitor-sensor stdbuf flock awk; do
+    for c in waybar hypridle hyprpm hyprctl kitty fuzzel nwg-drawer swaybg zenity playerctl curl swaync swaync-client pavucontrol systemsettings dolphin swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl kcmshell6 nwg-bar pkill notify-send jq monitor-sensor stdbuf flock awk; do
         grep -rqw "$c" "$conf" "$home/.config/waybar" /usr/local/bin 2>/dev/null && need_cmd "$c" "the Hyprland session"
     done
 fi

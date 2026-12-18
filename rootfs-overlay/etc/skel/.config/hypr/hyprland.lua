@@ -144,11 +144,11 @@ hl.window_rule({
     center = true,
     size = { 1000, 650 },
 })
--- Plasma Mobile's settings pages (Wi-Fi, Bluetooth from the bar): touch-sized,
+-- Plasma's Wi-Fi and Bluetooth pages (kcmshell6, from the bar): touch-sized,
 -- floating, phone-shaped.
 hl.window_rule({
     name = "tb321fu-settings",
-    match = { class = "^(org\\.kde\\.mobile\\.plasmasettings)$" },
+    match = { class = "^(kcm_mobile_wifi|kcm_bluetooth)$" },
     float = true,
     center = true,
     size = { 760, 900 },
