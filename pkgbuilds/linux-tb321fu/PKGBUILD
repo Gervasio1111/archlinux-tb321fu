@@ -7,7 +7,7 @@
 pkgbase=linux-tb321fu
 pkgname=("$pkgbase" "$pkgbase-headers")
 pkgver=7.2.6
-pkgrel=3
+pkgrel=4
 pkgdesc='Linux for the Lenovo Legion Y700 2025 (TB321FU), with the Armada patch series'
 url='https://github.com/enij90/armada-tb321fu'
 arch=(aarch64)
@@ -28,7 +28,7 @@ source=(
   tb321fu-boot.conf
   95-tb321fu-boot-sync.hook
   0900-tb321fu-panel-class-parameter.patch
-  0901-tb321fu-nt36523-pen-unknown-format.patch
+  0901-tb321fu-nt36523-pen-lenovo-enable.patch
 )
 sha256sums=("$_linux_sha256"
             "$_armada_src_sha256"

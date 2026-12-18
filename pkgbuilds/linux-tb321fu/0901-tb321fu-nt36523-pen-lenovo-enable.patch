@@ -1,0 +1,104 @@
+From: archlinux-tb321fu
+Subject: [PATCH] input: nt36523: enable the TB321FU pen the Lenovo way
+
+On Lenovo's firmware host command 0x7B takes the pen state: 0 off, 1 report
+the pen, 2 start BLE pairing, 3 stop it. The Xiaomi driver this port comes
+from sends 0x7B 0x00 to enable the pen, which here turns it off: on the
+device the controller then only sends pen-ID frames (format 0xF1, empty ID),
+and only with the BOE panel in its 120 Hz class.
+
+Send 0x7B <pen_status> (default 1) and then 0x7C <pen_uplink> (default 0,
+372 us), as Lenovo's Android driver for the SM8650 Yoga Tab Plus is
+documented to do; writing either module parameter re-sends both. Treat
+0xF1 frames as pen-ID packets without coordinates, and log other unknown
+pen frames (pen_dump, rate-limited).
+
+--- a/drivers/input/touchscreen/nt36523/nt36xxx.c
++++ b/drivers/input/touchscreen/nt36523/nt36xxx.c
+@@ -41,6 +41,48 @@
+ 
+ #include "nt36xxx.h"
+ 
++/*
++ * TB321FU (Lenovo firmware): host command 0x7B selects the pen state, 0 off,
++ * 1 report the pen, 2 start BLE pairing, 3 stop it (as Lenovo's Android
++ * driver for the SM8650 Yoga Tab Plus, NT36532E, is documented to do). The
++ * Xiaomi driver this port comes from sends 0x7B 0x00 to *enable* the pen,
++ * which on this firmware turns it off: the controller then only sends
++ * pen-ID frames (format 0xF1) with an empty ID. After 0x7B, 0x7C sets the
++ * pen uplink (0 = 372 us, the boot value; 1 = 483 us). Writing either
++ * parameter re-sends both.
++ */
++static unsigned int pen_status = 1;
++static unsigned int pen_uplink;
++static bool pen_dump = true;
++module_param(pen_dump, bool, 0644);
++MODULE_PARM_DESC(pen_dump, "Log pen frames of an unknown format (rate-limited)");
++static int32_t disable_pen_input_device(bool disable);
++static int nvt_pen_param_set(const char *val, const struct kernel_param *kp)
++{
++	unsigned int v;
++	int ret = kstrtouint(val, 0, &v);
++
++	if (ret)
++		return ret;
++	if (v > (kp->arg == &pen_status ? 3 : 1))
++		return -EINVAL;
++	*(unsigned int *)kp->arg = v;
++	if (ts && ts->pen_support) {
++		mutex_lock(&ts->lock);
++		disable_pen_input_device(false);
++		mutex_unlock(&ts->lock);
++	}
++	return 0;
++}
++static const struct kernel_param_ops nvt_pen_param_ops = {
++	.set = nvt_pen_param_set,
++	.get = param_get_uint,
++};
++module_param_cb(pen_status, &nvt_pen_param_ops, &pen_status, 0644);
++MODULE_PARM_DESC(pen_status, "Pen state sent with host command 0x7B: 0 off, 1 report, 2 BLE pairing, 3 stop pairing");
++module_param_cb(pen_uplink, &nvt_pen_param_ops, &pen_uplink, 0644);
++MODULE_PARM_DESC(pen_uplink, "Pen uplink sent with host command 0x7C: 0 = 372 us, 1 = 483 us");
++
+ #if NVT_TOUCH_ESD_PROTECT
+ #include <linux/jiffies.h>
+ #endif /* #if NVT_TOUCH_ESD_PROTECT */
+@@ -1141,7 +1183,12 @@
+ */
+ 		// parse and handle pen report
+ 		pen_format_id = point_data[66];
+-		if (pen_format_id != 0xFF) {
++		if (pen_format_id != 0xFF && pen_format_id != 0x01 && pen_dump)
++			printk_ratelimited(KERN_INFO "[NVT-ts-spi] pen frame %*ph\n", PEN_DATA_LEN, &point_data[66]);
++		if (pen_format_id == 0xF1) {
++			/* Pen ID packet (Lenovo firmware): no coordinates. */
++			release_pen_event();
++		} else if (pen_format_id != 0xFF) {
+ 			if (pen_format_id == 0x01) {
+ 				// report pen data
+ 				pen_x = (uint32_t)(point_data[67] << 8) + (uint32_t)(point_data[68]);
+@@ -1231,12 +1278,22 @@
+ 
+ 	buf[0] = EVENT_MAP_HOST_CMD;
+ 	buf[1] = 0x7B;
+-	buf[2] = !!disable;
++	buf[2] = disable ? 0 : pen_status;
+ 	ret = CTP_SPI_WRITE(ts->client, buf, 3);
+ 	if (ret < 0) {
+ 		NVT_ERR("set pen %s failed!\n", disable ? "DISABLE" : "ENABLE");
+ 		goto nvt_set_pen_enable_out;
+ 	}
++	if (!disable) {
++		msleep(20);
++		buf[0] = EVENT_MAP_HOST_CMD;
++		buf[1] = 0x7C;
++		buf[2] = pen_uplink;
++		ret = CTP_SPI_WRITE(ts->client, buf, 3);
++		if (ret < 0)
++			NVT_ERR("set pen uplink %u failed!\n", pen_uplink);
++	}
++	NVT_LOG("pen command 0x7B %u, uplink %u\n", disable ? 0 : pen_status, pen_uplink);
+ 	NVT_LOG("pen charge state is %s, %s pen input device\n",
+ 	ts->pen_is_charge ? "ENABLE" : "DISABLE",
+ 	disable ? "DISABLE" : "ENABLE");
