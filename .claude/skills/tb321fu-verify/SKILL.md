@@ -106,3 +106,5 @@ GitHub account: always the **Gervasio1111** token, never the PC's active gh acco
 
 - swaync config: validate against /etc/xdg/swaync/configSchema.json (alarm-pkg.sh get swaync ...) with jsonschema; its root has additionalProperties=false.
 - verify-rootfs.sh runs with pipefail: never test with `ls a b | grep -q .` (a missing path fails the pipe); use `[ -f ]` / `compgen -G`.
+| keyboard window moved 3-4x the finger | GestureDrag offsets are in the moving window's frame; layer-shell margins apply frames later, so the same offset was added again | after each move ignore drag updates for DRAG_SETTLE (offsets are cumulative) |
+| no on-screen keyboard on the Plasma lock screen | KWin had no input method in the Plasma session | /etc/xdg/kwinrc InputMethod=org.kde.plasma.keyboard.desktop |
