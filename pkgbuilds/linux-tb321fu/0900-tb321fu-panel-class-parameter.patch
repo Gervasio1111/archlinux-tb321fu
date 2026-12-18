@@ -1,0 +1,144 @@
+From: archlinux-tb321fu
+Subject: [PATCH] drm/panel: nt36523: choose the TB321FU BOE panel class on the command line
+
+The pen (NVTCapacitivePen) reports nothing while the BOE panel runs in its
+165 Hz class (0811), at any refresh rate. Add kirby_boe_class=165|144|120:
+165 keeps 0811, 144 is 0810's class and link clock, 120 the stock "others"
+class (B2=0x91, B3=0x01) at the GUF296 120 Hz link clock. Default 165.
+
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36523.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36523.c
+@@ -23,6 +23,17 @@
+ #include <drm/drm_modes.h>
+ #include <drm/drm_panel.h>
+ 
++/*
++ * TB321FU BOE panel class at power-on (stock dispparam-pen-*-power-on-command):
++ * 165 (B3=0x20), 144 (B3=0x12) or 120, the stock "others" class (B2=0x91,
++ * B3=0x01) the GUF296 port started from. The pen stays silent in the 165 Hz
++ * class; set it on the kernel command line:
++ * panel_novatek_nt36523.kirby_boe_class=120
++ */
++static int kirby_boe_class = 165;
++module_param(kirby_boe_class, int, 0444);
++MODULE_PARM_DESC(kirby_boe_class, "TB321FU BOE panel class: 165, 144 or 120 Hz");
++
+ #define DSI_NUM_MIN 1
+ 
+ static int nt36523_dcs_write_buf(struct mipi_dsi_device *dsi,
+@@ -1440,12 +1451,23 @@
+ 	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0x91, 0x89, 0x28, 0x00, 0x14, 0xc2, 0x00, 0x02, 0x91, 0x02, 0x47, 0x00, 0x0b, 0x05, 0x0e, 0x03, 0x68);
+ 	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0x92, 0x10, 0xe0);
+ 	/*
+-	 * Run the panel in its 165 Hz class (stock dispparam-pen-165hz-power-on-command);
+-	 * lower rates come from a longer VFP at the same link clock, like Android's
+-	 * dfps_immediate_porch_mode_vfp.
++	 * Panel class (kirby_boe_class); lower rates come from a longer VFP at the
++	 * same link clock, like Android's dfps_immediate_porch_mode_vfp.
+ 	 */
+-	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb2, 0x80);
+-	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb3, 0x20);
++	switch (kirby_boe_class) {
++	case 120:
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb2, 0x91);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb3, 0x01);
++		break;
++	case 144:
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb2, 0x80);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb3, 0x12);
++		break;
++	default:
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb2, 0x80);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xb3, 0x20);
++		break;
++	}
+ 	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xbb, 0x13);
+ 	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0x11);
+ 	msleep(105);
+@@ -1479,6 +1501,32 @@
+ 	KIRBY_BOE_MODE(5018),	/*  60 Hz */
+ };
+ 
++/* Same timings at the 144 Hz and 120 Hz class link clocks (0810 and GUF296). */
++#define KIRBY_BOE_MODE_CLK(clk, vfp)				\
++	{							\
++		.clock = (clk),					\
++		.hdisplay = 1600,				\
++		.hsync_start = 1600 + 566,			\
++		.hsync_end = 1600 + 566 + 40,			\
++		.htotal = 1600 + 566 + 40 + 108,		\
++		.vdisplay = 2560,				\
++		.vsync_start = 2560 + (vfp),			\
++		.vsync_end = 2560 + (vfp) + 2,			\
++		.vtotal = 2560 + (vfp) + 2 + 258,		\
++	}
++
++static const struct drm_display_mode kirby_boe_modes_144[] = {
++	KIRBY_BOE_MODE_CLK(949666, 30),		/* 144 Hz, preferred */
++	KIRBY_BOE_MODE_CLK(949666, 600),	/* 120 Hz */
++	KIRBY_BOE_MODE_CLK(949666, 1740),	/*  90 Hz */
++	KIRBY_BOE_MODE_CLK(949666, 4020),	/*  60 Hz */
++};
++
++static const struct drm_display_mode kirby_boe_modes_120[] = {
++	KIRBY_BOE_MODE_CLK(791388, 30),		/* 120 Hz, preferred */
++	KIRBY_BOE_MODE_CLK(791388, 2880),	/*  60 Hz */
++};
++
+ static const struct panel_desc kirby_boe_desc = {
+ 	.modes = kirby_boe_modes,
+ 	.num_modes = ARRAY_SIZE(kirby_boe_modes),
+@@ -1697,14 +1745,31 @@
+ 	drm_panel_remove(&pinfo->panel);
+ }
+ 
++static const struct drm_display_mode *nt36523_modes(const struct panel_info *pinfo,
++						     unsigned int *num)
++{
++	if (pinfo->desc == &kirby_boe_desc && kirby_boe_class == 144) {
++		*num = ARRAY_SIZE(kirby_boe_modes_144);
++		return kirby_boe_modes_144;
++	}
++	if (pinfo->desc == &kirby_boe_desc && kirby_boe_class == 120) {
++		*num = ARRAY_SIZE(kirby_boe_modes_120);
++		return kirby_boe_modes_120;
++	}
++	*num = pinfo->desc->num_modes;
++	return pinfo->desc->modes;
++}
++
+ static int nt36523_get_modes(struct drm_panel *panel,
+ 			       struct drm_connector *connector)
+ {
+ 	struct panel_info *pinfo = to_panel_info(panel);
++	unsigned int num_modes;
++	const struct drm_display_mode *modes = nt36523_modes(pinfo, &num_modes);
+ 	int i;
+ 
+-	for (i = 0; i < pinfo->desc->num_modes; i++) {
+-		const struct drm_display_mode *m = &pinfo->desc->modes[i];
++	for (i = 0; i < num_modes; i++) {
++		const struct drm_display_mode *m = &modes[i];
+ 		struct drm_display_mode *mode;
+ 
+ 		mode = drm_mode_duplicate(connector->dev, m);
+@@ -1728,8 +1793,8 @@
+ 	if (pinfo->desc->vrr_min_hz) {
+ 		unsigned int max_hz = 0;
+ 
+-		for (i = 0; i < pinfo->desc->num_modes; i++) {
+-			const struct drm_display_mode *m = &pinfo->desc->modes[i];
++		for (i = 0; i < num_modes; i++) {
++			const struct drm_display_mode *m = &modes[i];
+ 
+ 			max_hz = max_t(unsigned int, max_hz,
+ 				       DIV_ROUND_UP(m->clock * 1000,
+@@ -1740,7 +1805,7 @@
+ 		drm_connector_set_vrr_capable_property(connector, true);
+ 	}
+ 
+-	return pinfo->desc->num_modes;
++	return num_modes;
+ }
+ 
+ static enum drm_panel_orientation nt36523_get_orientation(struct drm_panel *panel)
