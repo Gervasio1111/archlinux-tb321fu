@@ -31,7 +31,8 @@ build() {
   local have
   have=$(pkg-config --modversion hyprland)
   [ "$have" = "$_hyprland_ver" ] || { echo "Hyprland headers are $have, PKGBUILD pins $_hyprland_ver" >&2; return 1; }
-  arch-meson hyprgrass build -Dtests=disabled
+  # arch-meson turns every "auto" feature on, wf-touch's tests (doctest) included.
+  arch-meson hyprgrass build -Dtests=disabled -Dwf-touch:tests=disabled
   meson compile -C build
 }
 
