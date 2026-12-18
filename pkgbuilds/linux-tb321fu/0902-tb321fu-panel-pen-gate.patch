@@ -1,0 +1,53 @@
+From: archlinux-tb321fu
+Subject: [PATCH] drm/panel: nt36523: open the TB321FU pen digitizer gate after display-on
+
+Lenovo's Android writes page 0x27 register 0x78 = 0x80
+(qcom,mdss-dsi-dispparam-pen-enable-touch-command) after switching the
+kirby BOE panel to its 144/165/90 Hz classes; 0x00 drops the digitizer.
+Our init never wrote it: in the 165 Hz class the touch firmware sent no pen
+frames at all. Send the stock sequence after display-on, on both links
+(kirby_pen_gate, default on).
+
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36523.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36523.c
+@@ -34,6 +34,17 @@
+ module_param(kirby_boe_class, int, 0444);
+ MODULE_PARM_DESC(kirby_boe_class, "TB321FU BOE panel class: 165, 144 or 120 Hz");
+ 
++/*
++ * The touch/pen block of the TB321FU panel is gated by page 0x27 register
++ * 0x78: 0x80 lets the digitizer scan the pen, 0x00 drops it. Lenovo's
++ * Android sends it as qcom,mdss-dsi-dispparam-pen-enable-touch-command after
++ * each switch to its 144/165/90 Hz classes; the init sequence never writes
++ * it, and display-on clears it (as on the Yoga Tab Plus NT36532 panel).
++ */
++static bool kirby_pen_gate = true;
++module_param(kirby_pen_gate, bool, 0444);
++MODULE_PARM_DESC(kirby_pen_gate, "TB321FU: open the pen digitizer gate (page 0x27 reg 0x78 = 0x80) after display-on");
++
+ #define DSI_NUM_MIN 1
+ 
+ static int nt36523_dcs_write_buf(struct mipi_dsi_device *dsi,
+@@ -793,6 +804,22 @@
+ 	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf1, 0xaa);
+ 	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf2, 0x66);
+ 
++	if (kirby_pen_gate) {
++		/* Stock dispparam-pen-enable-touch-command. */
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xff, 0x10);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xfb, 0x01);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf0, 0xaa);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf1, 0x55);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf2, 0x99);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xff, 0x27);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0x78, 0x80);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xff, 0x10);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xfb, 0x01);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf0, 0x55);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf1, 0xaa);
++		mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf2, 0x66);
++	}
++
+ 	return 0;
+ }
+ 
