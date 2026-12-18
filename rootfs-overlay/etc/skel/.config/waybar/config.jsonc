@@ -8,11 +8,24 @@
     "spacing": 0,
     "modules-left": ["custom/launcher", "hyprland/workspaces"],
     "modules-center": ["clock"],
-    "modules-right": ["custom/keyboard", "custom/rotate", "bluetooth", "network", "pulseaudio", "backlight", "battery", "custom/close"],
+    "modules-right": ["custom/keyboard", "custom/rotate", "pulseaudio", "pulseaudio/slider", "backlight", "backlight/slider", "bluetooth", "network", "battery", "custom/control", "custom/close"],
 
-    "custom/launcher": { "format": "󰣇", "on-click": "fuzzel", "tooltip-format": "Applications" },
+    "custom/launcher": { "format": "󰣇", "on-click": "tb321fu-apps", "tooltip-format": "Applications" },
     "custom/keyboard": { "format": "󰌌", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
     "custom/rotate":   { "format": "󰑵", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
+    "custom/control": {
+        "format": "{icon}",
+        "format-icons": { "notification": "󱅫", "none": "󰂜", "dnd-notification": "󰂠", "dnd-none": "󰪓",
+                          "inhibited-notification": "󱅫", "inhibited-none": "󰂜", "dnd-inhibited-notification": "󰂠", "dnd-inhibited-none": "󰪓" },
+        "return-type": "json",
+        "exec": "swaync-client -swb",
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "swaync-client -d -sw",
+        "escape": true,
+        "tooltip-format": "Control centre"
+    },
+    "pulseaudio/slider": { "min": 0, "max": 100, "orientation": "horizontal" },
+    "backlight/slider": { "min": 5, "max": 100, "orientation": "horizontal" },
     "custom/close":    { "format": "󰅖", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
 
     "hyprland/workspaces": {
