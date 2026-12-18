@@ -69,9 +69,25 @@ if [ -d /etc/sddm.conf.d ]; then
     done
     comp=$(sed -n 's/^CompositorCommand=\([^ ]*\).*/\1/p' /etc/sddm.conf.d/*.conf | tail -1)
     [ -z "$comp" ] || need_cmd "$comp" "SDDM CompositorCommand"
-    for j in "$(getent passwd sddm | cut -d: -f6)"/.config/*.json; do
-        [ -e "$j" ] || continue
-        warn "greeter has $(basename "$j"): a hand-written kwinoutputconfig.json once left the screen black"
+    # Landscape greeter: KWin's own file (see usr/share/tb321fu/README-kwinoutputconfig).
+    j="$(getent passwd sddm | cut -d: -f6)/.config/kwinoutputconfig.json"
+    if [ -f "$j" ]; then
+        [ "$(stat -c %U "$j")" = sddm ] || err "$j is not owned by sddm (KWin cannot read or update it)"
+        cmp -s "$j" /usr/share/tb321fu/kwinoutputconfig-greeter.json &&
+            ok "greeter output config (landscape)" || warn "$j differs from the shipped greeter config"
+    fi
+    for f in "$home/.config/kwinoutputconfig.json" /usr/share/tb321fu/kwinoutputconfig-greeter.json; do
+        [ -f "$f" ] || continue
+        command -v python3 >/dev/null && { python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>/dev/null || err "$f is not valid JSON"; }
+    done
+    # KWin's input method must be a real one (an app listed as a KDE virtual
+    # keyboard but not an input method leaves the lock screen without keys).
+    im=$(sed -n 's/^InputMethod\[\$e\]=//p' /etc/xdg/kwinrc 2>/dev/null)
+    [ -z "$im" ] || [ -f "$im" ] || err "/etc/xdg/kwinrc InputMethod $im does not exist"
+    for d in /usr/share/applications/*.desktop; do
+        grep -q '^X-KDE-Wayland-VirtualKeyboard=true' "$d" || continue
+        [ "$d" = "$im" ] || grep -q 'plasma' "$d" ||
+            warn "$(basename "$d") offers itself as KWin virtual keyboard (lock screen needs plasma-keyboard)"
     done
 fi
 

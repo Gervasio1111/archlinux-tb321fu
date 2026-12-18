@@ -5,4 +5,3 @@ Comment=Teclado virtual flutuante
 Exec=/usr/bin/linuxkeyboard
 Icon=input-keyboard
 Categories=Utility;Accessibility;
-X-KDE-Wayland-VirtualKeyboard=true

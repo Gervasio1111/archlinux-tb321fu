@@ -188,8 +188,8 @@ CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --loc
 [Theme]
 Current=breeze
 EOF
-  # No kwinoutputconfig.json for the greeter: a hand-written one left the
-  # screen black (tb321fu-8). The login screen stays portrait for now.
+  # Landscape greeter: the overlay's kwinoutputconfig-greeter.json (written by
+  # KWin on the device, transform changed) is installed after the overlay.
 fi
 
 # On the device the tb321fu repository comes from the GitHub release, or is left out.
@@ -224,6 +224,11 @@ if [ -n "$OVERLAY_DIR" ]; then
     ids=$(awk -F: -v u="$DEFAULT_USER_NAME" '$1 == u { print $3 ":" $4 }' "$rootfs_dir/etc/passwd")
     [ -n "$ids" ] || ci_die "user $DEFAULT_USER_NAME not in the rootfs"
     rsync -aH --chown="$ids" "$OVERLAY_DIR/etc/skel"/ "$rootfs_dir/home/$DEFAULT_USER_NAME"/
+  fi
+  # Landscape SDDM greeter: KWin's own output config for the sddm user.
+  if [ -f "$rootfs_dir/usr/share/tb321fu/kwinoutputconfig-greeter.json" ]; then
+    alarm_run "$rootfs_dir" install -D -m644 -o sddm -g sddm \
+      /usr/share/tb321fu/kwinoutputconfig-greeter.json /var/lib/sddm/.config/kwinoutputconfig.json
   fi
   # Enable the overlay's own units (they did not exist during provisioning).
   for u in "$OVERLAY_DIR"/etc/systemd/system/*.service; do
