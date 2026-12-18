@@ -26,6 +26,7 @@ ROOTFLAGS=${ROOTFLAGS:-}
 KARGS=${KARGS:-rw rootwait efi=novamap console=tty1 fbcon=map:0}
 PANEL=${PANEL:-boe}
 TIMEOUT=${TIMEOUT:-3}
+PANEL_CLASS=${PANEL_CLASS:-120}
 PANEL_CLASSES=${PANEL_CLASSES:-}
 SUPER=${SUPER:-/dev/disk/by-partlabel/super}
 GRUB_CFG=${GRUB_CFG:-boot/grub/grub.cfg}
@@ -87,10 +88,11 @@ slot_ver() { cat "$MNT/.slot-$1.ver" 2>/dev/null || echo unknown; }
 slot_ok()  { [ -n "$(slot_id "$1")" ] && [ -f "$MNT/Image-$1" ] && [ -f "$MNT/initrd-$1.img" ]; }
 other()    { [ "$1" = a ] && echo b || echo a; }
 
-entry() { # slot panel label-suffix
+entry() { # slot panel label-suffix [boe-class]
     local dtb="dtb-$1.dtb" opts
     [ "$2" = csot ] && dtb="dtb-$1-csot.dtb"
     opts="root=$ROOT${ROOTFLAGS:+ rootflags=$ROOTFLAGS} $KARGS"
+    [ "$2" = boe ] && [ -n "${4:-}" ] && opts="$opts panel_novatek_nt36523.kirby_boe_class=$4"
     printf 'menuentry "Arch Linux ARM %s%s" {\n    devicetree /%s\n    linux /Image-%s %s\n    initrd /initrd-%s.img\n}\n\n' \
         "$(slot_ver "$1")" "$3" "$dtb" "$1" "$opts" "$1"
 }
@@ -101,12 +103,13 @@ write_cfg() { # default-slot [previous-slot]
     {
         printf 'set timeout=%s\nset default=0\nset gfxpayload=keep\n\n' "$TIMEOUT"
         printf '# Written by tb321fu-boot-sync from /etc/tb321fu/boot.conf.\n\n'
-        entry "$1" "$PANEL" ""
-        [ -n "${2:-}" ] && entry "$2" "$PANEL" " (previous)"
-        entry "$1" "$alt" " ($(echo "$alt" | tr a-z A-Z) panel)"
+        entry "$1" "$PANEL" "" "$PANEL_CLASS"
+        [ -n "${2:-}" ] && entry "$2" "$PANEL" " (previous)" "$PANEL_CLASS"
+        entry "$1" "$alt" " ($(echo "$alt" | tr a-z A-Z) panel)" "$PANEL_CLASS"
         local c
         for c in $PANEL_CLASSES; do
-            KARGS="$KARGS panel_novatek_nt36523.kirby_boe_class=$c" entry "$1" boe " (BOE panel, $c Hz class)"
+            [ "$c" = "$PANEL_CLASS" ] && continue
+            entry "$1" boe " (BOE panel, $c Hz class)" "$c"
         done
         printf 'menuentry "Power off" {\n    halt\n}\n'
     } > "$cfg.new"

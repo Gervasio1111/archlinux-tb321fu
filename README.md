@@ -16,9 +16,9 @@ Two desktops ship side by side, chosen at the login screen:
 
 | Area | Status |
 |---|---|
-| Display | BOE and CSOT panels, 165 Hz by default; GRUB entries for the other panel and for the BOE 120 Hz class |
+| Display | BOE and CSOT panels; the BOE panel at 120 Hz by default (pen), GRUB entries for the other panel and for 165 Hz (no pen) |
 | Touch | 10-point touch; follows screen rotation in both desktops |
-| Pen (Lenovo Tab Pen Plus) | Works in the **BOE 120 Hz class** GRUB entry: position, pressure, tilt, hover. Not yet in the 165 Hz class (see Known issues) |
+| Pen (Lenovo Tab Pen Plus) | Position, pressure, tilt, hover in the default 120 Hz class; press and hold for a right click; palm rejection. Not in the 165 Hz entry (see Known issues) |
 | Pen right click | Hold the tip still for 0.6 s (`tb321fu-pen-longpress`, settings in `/etc/tb321fu/pen.conf`); the pen's button too, when it reaches the tablet |
 | On-screen keyboard | [LinuxKeyboard](linuxkeyboard/) (Rust + GTK4) in Hyprland; plasma-keyboard in Plasma, on the login and lock screens |
 | Auto-rotation | Accelerometer through the Qualcomm sensor hub (SSC): KWin rotates on its own, Hyprland through `tb321fu-autorotate`; the login screen starts in landscape |
@@ -32,9 +32,9 @@ Two desktops ship side by side, chosen at the login screen:
 
 ## Known issues
 
-- The pen only digitizes in the BOE panel's 120 Hz class. Pick
-  **"(BOE panel, 120 Hz class)"** in GRUB to use it. Making it work at
-  165 Hz, as Lenovo's Android does, is in progress.
+- The pen only digitizes in the BOE panel's 120 Hz class, the default. The
+  class is fixed when the panel powers on: re-sending the pen gate, the class
+  registers or lower refresh rates at run time did not wake the pen at 165 Hz.
 - In the 120 Hz class the first login screen does not rotate yet.
 - The pen's button only reaches the tablet over Bluetooth, and rarely: the
   pen seems to need Lenovo's own setup, which is undocumented. Hold the tip
@@ -115,10 +115,13 @@ Highlights, newest first. The full history is in the git log.
   udev rule now set it. The pen no longer flickers out of range on the
   pen-ID frames the Lenovo firmware interleaves. It is enabled the Lenovo way
   (host command `0x7B 1`), and KWin rotates it with the screen, like touch.
-  GRUB has a BOE 120 Hz class entry by default.
+  The BOE panel starts in the 120 Hz class by default (the pen does not scan
+  at 165 Hz, and the class is fixed at power-on); GRUB offers 165 Hz without
+  the pen as an extra entry.
 - **Display:** BOE panel class on the kernel command line
   (`panel_novatek_nt36523.kirby_boe_class=165|144|120`); the stock "pen
   enable touch" panel command after display-on.
+- **Power key:** a short press suspends, a long press powers off.
 - **Sensors:** sensor hub bring-up (hexagonrpcd, libssc, iio-sensor-proxy),
   auto-rotation in Plasma and Hyprland, auto-brightness. Hyprland's manual
   rotate button and gesture were removed in favour of auto-rotation.
