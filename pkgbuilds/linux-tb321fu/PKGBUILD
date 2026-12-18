@@ -7,7 +7,7 @@
 pkgbase=linux-tb321fu
 pkgname=("$pkgbase" "$pkgbase-headers")
 pkgver=7.2.6
-pkgrel=6
+pkgrel=7
 pkgdesc='Linux for the Lenovo Legion Y700 2025 (TB321FU), with the Armada patch series'
 url='https://github.com/enij90/armada-tb321fu'
 arch=(aarch64)
