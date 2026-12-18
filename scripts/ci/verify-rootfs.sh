@@ -118,9 +118,26 @@ if command -v Hyprland >/dev/null 2>&1; then
         fi
     fi
     # Commands the session starts or binds.
-    for c in waybar hypridle hyprpm hyprctl kitty fuzzel linuxkeyboard brightnessctl wpctl notify-send jq; do
+    for c in waybar hypridle hyprpm hyprctl kitty fuzzel mako swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl notify-send jq; do
         grep -rqw "$c" "$conf" "$home/.config/waybar" /usr/local/bin 2>/dev/null && need_cmd "$c" "the Hyprland session"
     done
+fi
+
+# Sound: the TB321FU UCM profile (from Armada) and every file it includes.
+ucm=/usr/share/alsa/ucm2
+if [ -f $ucm/conf.d/sm8650/Lenovo-Y700-TB321FU.conf ]; then
+    missing=$(grep -ohE '"/[^"]+\.conf"' $ucm/conf.d/sm8650/Lenovo-Y700-TB321FU.conf $ucm/Qualcomm/sm8650/TB321FU/*.conf |
+        tr -d '"' | sort -u | while read -r f; do [ -f "$ucm$f" ] || echo "$f"; done)
+    [ -z "$missing" ] && ok "TB321FU sound profile and its includes" || err "UCM files missing: $missing"
+else
+    err "no TB321FU sound profile (alsa/ucm2/conf.d/sm8650/Lenovo-Y700-TB321FU.conf)"
+fi
+# Plasma: Bluetooth needs bluedevil; the bar and terminal need the Nerd Font.
+if pacman -Q plasma-desktop >/dev/null 2>&1; then
+    pacman -Q bluedevil >/dev/null 2>&1 && ok "bluedevil (Plasma Bluetooth)" || err "Plasma without bluedevil: no Bluetooth there"
+fi
+if grep -rqs "JetBrainsMono Nerd Font" "$home/.config"; then
+    fc-list 2>/dev/null | grep -q "JetBrainsMono Nerd Font" && ok "JetBrainsMono Nerd Font" || err "configs use JetBrainsMono Nerd Font, not installed"
 fi
 
 echo "verify: $errors error(s), $warnings warning(s)"

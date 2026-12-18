@@ -1,0 +1,6 @@
+# Plasma: the pen (NVTCapacitivePen) reports native portrait coordinates and,
+# unlike the touchscreen, KWin does not map it to the rotated panel. Same
+# rotation as armada-tb321fu's udev rule for it (libinput 0 1 0 / -1 0 1),
+# written as KWin's 4x4 matrix. Hyprland rotates the pen itself (hyprland.lua).
+[Libinput][0][0][NVTCapacitivePen]
+CalibrationMatrix=0,1,0,0,-1,0,1,0,0,0,1,0,0,0,0,1

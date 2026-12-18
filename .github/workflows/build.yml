@@ -52,13 +52,13 @@ env:
     dosfstools e2fsprogs btrfs-progs gptfdisk usbutils pciutils
     mesa vulkan-freedreno vulkan-tools mesa-utils
     pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
-    bluez bluez-utils power-profiles-daemon iio-sensor-proxy
+    bluez bluez-utils bluetui power-profiles-daemon iio-sensor-proxy
     hyprland hyprpm xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
-    waybar kitty fuzzel mako libnotify jq lua wl-clipboard grim slurp brightnessctl
-    plasma-desktop plasma-nm plasma-pa konsole dolphin kscreen
+    waybar kitty fuzzel mako swayosd libnotify jq lua wl-clipboard grim slurp brightnessctl wiremix btop
+    plasma-desktop plasma-nm plasma-pa bluedevil konsole dolphin kscreen
     sddm qt6-virtualkeyboard plasma-keyboard
     xournalpp firefox
-    noto-fonts noto-fonts-emoji ttf-dejavu
+    noto-fonts noto-fonts-emoji ttf-dejavu ttf-jetbrains-mono-nerd
   IMAGE_SERVICES: NetworkManager sshd bluetooth sddm power-profiles-daemon
   # Inputs reach the scripts as environment variables, never pasted into shell code.
   IN_PACKAGES: ${{ inputs.packages }}

@@ -1,23 +1,60 @@
-// Touch bar: large buttons for the keyboard, launcher, rotation and closing windows.
+// Omarchy's bar (https://github.com/basecamp/omarchy, MIT), Tokyo Night, made
+// taller for fingers, with the tablet buttons: keyboard, rotate, close window.
 {
+    "reload_style_on_change": true,
     "layer": "top",
     "position": "top",
-    "height": 40,
-    "spacing": 6,
+    "height": 38,
+    "spacing": 0,
     "modules-left": ["custom/launcher", "hyprland/workspaces"],
     "modules-center": ["clock"],
-    "modules-right": ["custom/keyboard", "custom/rotate", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/close"],
+    "modules-right": ["custom/keyboard", "custom/rotate", "bluetooth", "network", "pulseaudio", "backlight", "battery", "custom/close"],
 
-    "custom/launcher": { "format": "  ", "on-click": "fuzzel", "tooltip-format": "Applications" },
-    "custom/keyboard": { "format": " ⌨ ", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
-    "custom/rotate":   { "format": " ⟳ ", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
-    "custom/close":    { "format": " ✕ ", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
+    "custom/launcher": { "format": "󰣇", "on-click": "fuzzel", "tooltip-format": "Applications" },
+    "custom/keyboard": { "format": "󰌌", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
+    "custom/rotate":   { "format": "󰑵", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
+    "custom/close":    { "format": "󰅖", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
 
-    "hyprland/workspaces": { "on-click": "activate" },
-    "clock": { "format": "{:%H:%M  %a %d/%m}" },
-    "pulseaudio": { "format": "{icon} {volume}%", "format-muted": "🔇", "format-icons": { "default": ["🔈", "🔉", "🔊"] }, "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" },
-    "backlight": { "format": "☀ {percent}%", "on-scroll-up": "brightnessctl set 5%+", "on-scroll-down": "brightnessctl set 5%-" },
-    "network": { "format-wifi": "📶 {essid}", "format-disconnected": "offline", "on-click": "kitty nmtui" },
-    "bluetooth": { "format": "ᛒ", "format-disabled": "", "on-click": "kitty bluetoothctl" },
-    "battery": { "format": "🔋 {capacity}%", "format-charging": "⚡ {capacity}%", "states": { "warning": 20, "critical": 10 } }
+    "hyprland/workspaces": {
+        "on-click": "activate",
+        "format": "{icon}",
+        "format-icons": { "default": "", "active": "󱓻" },
+        "persistent-workspaces": { "1": [], "2": [], "3": [], "4": [], "5": [] }
+    },
+    "clock": { "format": "{:L%A %H:%M}", "format-alt": "{:L%d %B W%V %Y}", "tooltip": false },
+    "network": {
+        "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+        "format": "{icon}", "format-wifi": "{icon}", "format-ethernet": "󰀂", "format-disconnected": "󰤮",
+        "tooltip-format-wifi": "{essid} ({frequency} GHz)", "tooltip-format-disconnected": "Disconnected",
+        "interval": 3,
+        "on-click": "kitty --class tb321fu.float -e nmtui"
+    },
+    "bluetooth": {
+        "format": "", "format-off": "󰂲", "format-disabled": "󰂲", "format-connected": "󰂱", "format-no-controller": "",
+        "tooltip-format": "Devices connected: {num_connections}",
+        "on-click": "kitty --class tb321fu.float -e bluetui"
+    },
+    "pulseaudio": {
+        "format": "{icon}", "format-muted": "",
+        "format-icons": { "headphone": "", "headset": "", "default": ["", "", ""] },
+        "tooltip-format": "Playing at {volume}%",
+        "scroll-step": 5,
+        "on-click": "kitty --class tb321fu.float -e wiremix",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "backlight": {
+        "format": "{icon}", "format-icons": ["󰃞", "󰃟", "󰃠"], "tooltip-format": "Brightness {percent}%",
+        "on-scroll-up": "brightnessctl set 5%+", "on-scroll-down": "brightnessctl set 5%-"
+    },
+    "battery": {
+        "format": "{capacity}% {icon}", "format-discharging": "{icon}", "format-charging": "{icon}", "format-plugged": "", "format-full": "󰂅",
+        "format-icons": {
+            "charging": ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"],
+            "default": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+        },
+        "tooltip-format-discharging": "{power:>1.0f}W↓ {capacity}%",
+        "tooltip-format-charging": "{power:>1.0f}W↑ {capacity}%",
+        "interval": 5,
+        "states": { "warning": 20, "critical": 10 }
+    }
 }
