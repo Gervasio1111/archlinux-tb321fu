@@ -20,11 +20,22 @@ done
 mapfile -t shells < <(
     { ls scripts/*.sh scripts/ci/*.sh scripts/tools/*.sh pkgbuilds/*/PKGBUILD 2>/dev/null
       ls pkgbuilds/linux-tb321fu/tb321fu-boot-sync pkgbuilds/linux-tb321fu/sync-from-armada.sh 2>/dev/null
-      find rootfs-overlay -type f \( -path '*/bin/*' -o -path '*/libexec/*' \) ! -name README 2>/dev/null
+      find rootfs-overlay -type f \( -path '*/bin/*' -o -path '*/libexec/*' \) ! -name README ! -path '*/__pycache__/*' 2>/dev/null
     } | sort -u)
+# Overlay tools in Python are byte-compiled in memory instead (no __pycache__).
+sh_files=() py_files=()
 for f in "${shells[@]}"; do
-    head -c 64 "$f" | grep -q '^#!.*\(bash\|sh\)' || [[ $f == */PKGBUILD ]] || continue
+    if head -n1 "$f" | grep -q '^#!.*python'; then py_files+=("$f"); continue; fi
+    head -n1 "$f" | grep -q '^#!.*\(bash\|sh\)' || [[ $f == */PKGBUILD ]] || continue
+    sh_files+=("$f")
     bash -n "$f" 2>/tmp/check.$$ && ok "bash -n $f" || err "bash -n $f: $(cat /tmp/check.$$)"
+done
+rm -f /tmp/check.$$
+shells=("${sh_files[@]}")
+for f in "${py_files[@]}"; do
+    if [ -z "$PY" ]; then echo "skip  python $f (no python; CI checks it)"; continue; fi
+    "$PY" -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$f" \
+        2>/tmp/check.$$ && ok "python $f" || err "python $f: $(cat /tmp/check.$$)"
 done
 rm -f /tmp/check.$$
 if have shellcheck; then
