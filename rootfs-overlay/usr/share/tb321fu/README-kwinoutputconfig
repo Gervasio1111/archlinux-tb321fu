@@ -6,3 +6,7 @@ sddm. /etc/skel/.config/kwinoutputconfig.json is the one Plasma wrote after
 the user turned the screen to landscape (scale 2.2). A hand-written file
 (tb321fu-8) left the greeter black: regenerate these from the device, do not
 write them by hand.
+
+Both have "autoRotation": "Always" (KWin's values: Never, InTabletMode,
+Always). KWin's default, InTabletMode, never rotates here: the pen's
+Bluetooth mouse device keeps KWin out of tablet mode.
