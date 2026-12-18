@@ -1,73 +1,83 @@
-// Omarchy's bar (https://github.com/basecamp/omarchy, MIT), Tokyo Night, made
-// taller for fingers, with the tablet buttons: keyboard, rotate, close window.
+// Bar of separate rounded "pills" over a transparent strip, Omarchy colours.
+// Tap volume or brightness for the control centre (large sliders); scroll on
+// them to change the value. Pill transparency: tb321fu-personalize.
 {
     "reload_style_on_change": true,
     "layer": "top",
     "position": "top",
-    "height": 38,
-    "spacing": 0,
-    "modules-left": ["custom/launcher", "hyprland/workspaces"],
-    "modules-center": ["clock"],
-    "modules-right": ["custom/keyboard", "custom/rotate", "pulseaudio", "pulseaudio/slider", "backlight", "backlight/slider", "bluetooth", "network", "battery", "custom/control", "custom/close"],
+    "height": 42,
+    "margin-top": 6,
+    "margin-left": 8,
+    "margin-right": 8,
+    "spacing": 6,
+    "modules-left": ["custom/launcher", "mpris", "custom/weather"],
+    "modules-center": ["clock", "hyprland/workspaces"],
+    "modules-right": ["custom/keyboard", "custom/rotate", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/personalize", "custom/control", "custom/close"],
 
-    "custom/launcher": { "format": "󰣇", "on-click": "tb321fu-apps", "tooltip-format": "Applications" },
-    "custom/keyboard": { "format": "󰌌", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
-    "custom/rotate":   { "format": "󰑵", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
-    "custom/control": {
-        "format": "{icon}",
-        "format-icons": { "notification": "󱅫", "none": "󰂜", "dnd-notification": "󰂠", "dnd-none": "󰪓",
-                          "inhibited-notification": "󱅫", "inhibited-none": "󰂜", "dnd-inhibited-notification": "󰂠", "dnd-inhibited-none": "󰪓" },
-        "return-type": "json",
-        "exec": "swaync-client -swb",
-        "on-click": "swaync-client -t -sw",
-        "on-click-right": "swaync-client -d -sw",
-        "escape": true,
-        "tooltip-format": "Control centre"
+    "custom/launcher":    { "format": "󰣇", "on-click": "tb321fu-apps", "tooltip-format": "Applications" },
+    "custom/keyboard":    { "format": "󰌌", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
+    "custom/rotate":      { "format": "󰑵", "on-click": "tb321fu-rotate", "tooltip-format": "Rotate screen" },
+    "custom/personalize": { "format": "󰸉", "on-click": "tb321fu-personalize", "tooltip-format": "Wallpaper and transparency" },
+    "custom/close":       { "format": "󰅖", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
+
+    "mpris": {
+        "format": "{status_icon} {dynamic}",
+        "status-icons": { "playing": "", "paused": "", "stopped": "" },
+        "dynamic-order": ["artist", "title"],
+        "dynamic-len": 28,
+        "on-click": "playerctl play-pause"
     },
-    "pulseaudio/slider": { "min": 0, "max": 100, "orientation": "horizontal" },
-    "backlight/slider": { "min": 5, "max": 100, "orientation": "horizontal" },
-    "custom/close":    { "format": "󰅖", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
-
+    "custom/weather": {
+        // wttr.in guesses the place from the IP address.
+        "exec": "curl -sf --max-time 10 'https://wttr.in/?format=%c%t' | sed 's/+//; s/  */ /g'",
+        "interval": 1800,
+        "tooltip": false
+    },
+    "clock": { "format": "{:%H:%M}", "format-alt": "{:%A %d %B}", "tooltip": false },
     "hyprland/workspaces": {
         "on-click": "activate",
         "format": "{icon}",
         "format-icons": { "default": "", "active": "󱓻" },
         "persistent-workspaces": { "1": [], "2": [], "3": [], "4": [], "5": [] }
     },
-    "clock": { "format": "{:L%A %H:%M}", "format-alt": "{:L%d %B W%V %Y}", "tooltip": false },
-    "network": {
-        "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
-        "format": "{icon}", "format-wifi": "{icon}", "format-ethernet": "󰀂", "format-disconnected": "󰤮",
-        "tooltip-format-wifi": "{essid} ({frequency} GHz)", "tooltip-format-disconnected": "Disconnected",
-        "interval": 3,
-        "on-click": "kitty --class tb321fu.float -e nmtui"
-    },
-    "bluetooth": {
-        "format": "", "format-off": "󰂲", "format-disabled": "󰂲", "format-connected": "󰂱", "format-no-controller": "",
-        "tooltip-format": "Devices connected: {num_connections}",
-        "on-click": "kitty --class tb321fu.float -e bluetui"
-    },
     "pulseaudio": {
-        "format": "{icon}", "format-muted": "",
+        "format": "{icon} {volume}%", "format-muted": " muted",
         "format-icons": { "headphone": "", "headset": "", "default": ["", "", ""] },
-        "tooltip-format": "Playing at {volume}%",
         "scroll-step": 5,
-        "on-click": "kitty --class tb321fu.float -e wiremix",
+        "on-click": "swaync-client -t -sw",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     },
     "backlight": {
-        "format": "{icon}", "format-icons": ["󰃞", "󰃟", "󰃠"], "tooltip-format": "Brightness {percent}%",
+        "format": "{icon} {percent}%", "format-icons": ["󰃞", "󰃟", "󰃠"],
+        "on-click": "swaync-client -t -sw",
         "on-scroll-up": "brightnessctl set 5%+", "on-scroll-down": "brightnessctl set 5%-"
     },
-    "battery": {
-        "format": "{capacity}% {icon}", "format-discharging": "{icon}", "format-charging": "{icon}", "format-plugged": "", "format-full": "󰂅",
-        "format-icons": {
-            "charging": ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"],
-            "default": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-        },
-        "tooltip-format-discharging": "{power:>1.0f}W↓ {capacity}%",
-        "tooltip-format-charging": "{power:>1.0f}W↑ {capacity}%",
+    "network": {
+        "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+        "format-wifi": "{icon} {essid}", "format-ethernet": "󰀂 Wired", "format-disconnected": "󰤮 Offline",
+        "tooltip-format-wifi": "{essid} ({frequency} GHz)",
         "interval": 5,
+        "on-click": "kitty --class tb321fu.float -e nmtui"
+    },
+    "bluetooth": {
+        "format": "", "format-off": "󰂲", "format-disabled": "󰂲", "format-connected": "󰂱 {num_connections}", "format-no-controller": "",
+        "on-click": "kitty --class tb321fu.float -e bluetui"
+    },
+    "battery": {
+        "format": "{icon} {capacity}%", "format-charging": "󰂄 {capacity}%", "format-full": "󰁹 {capacity}%",
+        "format-icons": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+        "interval": 10,
         "states": { "warning": 20, "critical": 10 }
+    },
+    "custom/control": {
+        "format": "{icon}",
+        "format-icons": { "notification": "󱅫", "none": "󰂚", "dnd-notification": "󰂛", "dnd-none": "󰂛",
+                          "inhibited-notification": "󱅫", "inhibited-none": "󰂚", "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛" },
+        "return-type": "json",
+        "exec": "swaync-client -swb",
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "swaync-client -d -sw",
+        "escape": true,
+        "tooltip-format": "Control centre"
     }
 }

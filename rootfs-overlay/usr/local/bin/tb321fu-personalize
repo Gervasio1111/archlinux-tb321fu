@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Personalise the Hyprland session: wallpaper, window transparency and blur,
+# bar transparency. Writes ~/.config/hypr/look.lua (read by hyprland.lua) and
+# ~/.config/waybar/user.css (imported by the bar style), then reloads.
+set -u
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+state=$cfg/tb321fu/look.env
+mkdir -p "$cfg/tb321fu"
+
+# Defaults; look.env overrides them.
+WIN_OPACITY=95       # % for the focused window; others get 7 points less
+BLUR=on
+BAR_OPACITY=85       # % for the bar's pills
+# shellcheck disable=SC1090
+[ -f "$state" ] && . "$state"
+
+write() {
+    printf 'WIN_OPACITY=%s\nBLUR=%s\nBAR_OPACITY=%s\n' "$WIN_OPACITY" "$BLUR" "$BAR_OPACITY" > "$state"
+    local a i blur
+    a=$(awk -v v="$WIN_OPACITY" 'BEGIN{printf "%.2f", v/100}')
+    i=$(awk -v v="$WIN_OPACITY" 'BEGIN{v=v-7; if (v<30) v=30; printf "%.2f", v/100}')
+    [ "$BLUR" = on ] && blur=true || blur=false
+    cat > "$cfg/hypr/look.lua" <<LUA
+-- Written by tb321fu-personalize; change it there.
+hl.config({
+    decoration = {
+        active_opacity = $a,
+        inactive_opacity = $i,
+        blur = { enabled = $blur, size = 6, passes = 2, new_optimizations = true },
+    },
+})
+LUA
+    mkdir -p "$cfg/waybar"
+    cat > "$cfg/waybar/user.css" <<CSS
+/* Written by tb321fu-personalize; change it there. */
+@define-color pill rgba(17, 17, 17, $(awk -v v="$BAR_OPACITY" 'BEGIN{printf "%.2f", v/100}'));
+CSS
+    hyprctl reload >/dev/null
+}
+
+while :; do
+    choice=$(zenity --list --title "Personalise" --text "Hyprland look" \
+        --column Setting --column Value \
+        "Wallpaper" "choose…" \
+        "Window transparency" "$WIN_OPACITY %" \
+        "Blur behind windows" "$BLUR" \
+        "Bar transparency" "$BAR_OPACITY %" \
+        --width 560 --height 420 2>/dev/null) || exit 0
+    case $choice in
+    "Wallpaper") tb321fu-wallpaper --pick ;;
+    "Window transparency")
+        v=$(zenity --scale --title "Window transparency" --text "Opacity of the focused window (%)" \
+            --min-value 50 --max-value 100 --step 1 --value "$WIN_OPACITY" 2>/dev/null) && WIN_OPACITY=$v && write ;;
+    "Blur behind windows")
+        [ "$BLUR" = on ] && BLUR=off || BLUR=on
+        write ;;
+    "Bar transparency")
+        v=$(zenity --scale --title "Bar transparency" --text "Opacity of the bar (%)" \
+            --min-value 0 --max-value 100 --step 5 --value "$BAR_OPACITY" 2>/dev/null) && BAR_OPACITY=$v && write ;;
+    esac
+done

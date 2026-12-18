@@ -1,0 +1,8 @@
+# Plasma: plasma-keyboard as KWin's input method, so the on-screen keyboard
+# also opens on the lock screen after suspend (as armada-tb321fu starts kwin
+# with --inputmethod /usr/bin/plasma-keyboard). Mode 2 opens it for touch
+# delivered as pointer clicks too.
+[Wayland]
+InputMethod[$e]=/usr/share/applications/org.kde.plasma.keyboard.desktop
+VirtualKeyboardEnabled=true
+VirtualKeyboardMode=2

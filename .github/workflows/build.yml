@@ -54,7 +54,7 @@ env:
     pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
     bluez bluez-utils bluetui power-profiles-daemon iio-sensor-proxy
     hyprland hyprpm xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
-    waybar kitty fuzzel nwg-drawer swaync swayosd pavucontrol papirus-icon-theme libnotify jq lua wl-clipboard grim slurp brightnessctl wiremix btop
+    waybar kitty fuzzel nwg-drawer swaync swayosd pavucontrol papirus-icon-theme swaybg zenity playerctl plasma-workspace-wallpapers libnotify jq lua wl-clipboard grim slurp brightnessctl wiremix btop
     plasma-desktop plasma-nm plasma-pa bluedevil konsole dolphin kscreen systemsettings
     discover flatpak packagekit-qt6
     sddm qt6-virtualkeyboard plasma-keyboard

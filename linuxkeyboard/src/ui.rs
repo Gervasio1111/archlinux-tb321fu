@@ -17,8 +17,24 @@ use std::time::{Duration, Instant};
 const UNIT: f64 = 56.0; // píxeis por unidade de tecla a escala 1.0
 const MIN_SCALE: f64 = 0.4;
 const MAX_SCALE: f64 = 3.0;
-/// Mover/redimensionar uma layer-surface só reflecte no evento seguinte; limitar a taxa evita oscilações.
-const DRAG_THROTTLE: Duration = Duration::from_millis(24);
+/// Mover/redimensionar uma layer-surface só se reflecte umas frames depois, e o
+/// GestureDrag mede o deslocamento no referencial da janela (que se move com o
+/// dedo). Até a mudança ser aplicada, os eventos ainda trazem o deslocamento já
+/// usado; somá-lo outra vez fazia a janela andar 3-4x mais do que o dedo.
+/// Por isso, depois de cada mudança, ignoram-se eventos durante DRAG_SETTLE:
+/// o deslocamento é cumulativo, por isso nada se perde.
+const DRAG_SETTLE: Duration = Duration::from_millis(50);
+
+/// Porta: aberta = pode aplicar-se a próxima mudança; fecha-se durante DRAG_SETTLE.
+fn drag_gate_try(gate: &Rc<Cell<bool>>) -> bool {
+    if gate.get() {
+        return false;
+    }
+    gate.set(true);
+    let g = gate.clone();
+    glib::timeout_add_local_once(DRAG_SETTLE, move || g.set(false));
+    true
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum ModState {
@@ -510,14 +526,12 @@ pub fn build(app: &gtk4::Application, vk: VirtualKeyboard, mouse: Option<Virtual
     // mover a janela (margens da layer-surface)
     {
         let drag = gtk4::GestureDrag::new();
-        let last = Rc::new(Cell::new(Instant::now()));
+        let gate = Rc::new(Cell::new(false));
         let ui2 = ui.clone();
-        let l2 = last.clone();
         drag.connect_drag_update(move |_, dx, dy| {
-            if l2.get().elapsed() < DRAG_THROTTLE {
+            if (dx.abs() < 1.0 && dy.abs() < 1.0) || !drag_gate_try(&gate) {
                 return;
             }
-            l2.set(Instant::now());
             let (x, y) = {
                 let c = ui2.cfg.borrow();
                 (c.x + dx.round() as i32, c.y + dy.round() as i32)
@@ -531,13 +545,12 @@ pub fn build(app: &gtk4::Application, vk: VirtualKeyboard, mouse: Option<Virtual
     // redimensionar com o canto
     {
         let drag = gtk4::GestureDrag::new();
-        let last = Rc::new(Cell::new(Instant::now()));
+        let gate = Rc::new(Cell::new(false));
         let ui2 = ui.clone();
         drag.connect_drag_update(move |_, dx, _| {
-            if last.get().elapsed() < DRAG_THROTTLE {
+            if dx.abs() < 1.0 || !drag_gate_try(&gate) {
                 return;
             }
-            last.set(Instant::now());
             let w = f64::from(ui2.window.width().max(100));
             let s = ui2.cfg.borrow().scale * (1.0 + dx / w);
             set_scale(&ui2, s);
@@ -1404,13 +1417,12 @@ fn ensure_pad_window(ui: &Rc<Ui>) -> Rc<PadWin> {
     // mover
     {
         let drag = gtk4::GestureDrag::new();
-        let last = Rc::new(Cell::new(Instant::now()));
+        let gate = Rc::new(Cell::new(false));
         let (ui2, pw2) = (ui.clone(), pw.clone());
         drag.connect_drag_update(move |_, dx, dy| {
-            if last.get().elapsed() < DRAG_THROTTLE {
+            if dx.abs() < 1.0 && dy.abs() < 1.0 || !drag_gate_try(&gate) {
                 return;
             }
-            last.set(Instant::now());
             let (x, y) = {
                 let c = ui2.cfg.borrow();
                 (c.pad_x + dx.round() as i32, c.pad_y + dy.round() as i32)
@@ -1424,13 +1436,12 @@ fn ensure_pad_window(ui: &Rc<Ui>) -> Rc<PadWin> {
     // redimensionar
     {
         let drag = gtk4::GestureDrag::new();
-        let last = Rc::new(Cell::new(Instant::now()));
+        let gate = Rc::new(Cell::new(false));
         let (ui2, pw2) = (ui.clone(), pw.clone());
         drag.connect_drag_update(move |_, dx, _| {
-            if last.get().elapsed() < DRAG_THROTTLE {
+            if dx.abs() < 1.0 || !drag_gate_try(&gate) {
                 return;
             }
-            last.set(Instant::now());
             let w = f64::from(pw2.window.width().max(100));
             let s = ui2.cfg.borrow().pad_scale * (1.0 + dx / w);
             set_pad_scale(&ui2, &pw2, s);

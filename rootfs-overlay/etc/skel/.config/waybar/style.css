@@ -1,49 +1,47 @@
-/* Omarchy's bar style (MIT) with Tokyo Night colours, larger for touch. */
-@define-color background #1a1b26;
-@define-color foreground #a9b1d6;
+/* Separate rounded pills over a transparent bar; @pill comes from user.css
+   (tb321fu-personalize). */
+@import "user.css";
+@define-color fg #e6e6e6;
+@define-color dim #9aa0b4;
 @define-color accent #7aa2f7;
 
 * {
-  background-color: @background;
-  color: @foreground;
-  border: none;
-  border-radius: 0;
-  min-height: 0;
   font-family: 'JetBrainsMono Nerd Font';
-  font-size: 17px;
+  font-size: 15px;
+  font-weight: bold;
+  border: none;
+  min-height: 0;
 }
 
-.modules-left { margin-left: 8px; }
-.modules-right { margin-right: 8px; }
+window#waybar { background: transparent; color: @fg; }
 
+#custom-launcher, #mpris, #custom-weather, #clock, #workspaces,
+#custom-keyboard, #custom-rotate, #pulseaudio, #backlight, #network,
+#bluetooth, #battery, #custom-personalize, #custom-control, #custom-close {
+  background-color: @pill;
+  color: @fg;
+  border-radius: 16px;
+  padding: 0 16px;
+  min-width: 26px;
+}
+
+#custom-launcher { font-size: 18px; color: @accent; }
+#custom-keyboard, #custom-rotate, #custom-personalize, #custom-control, #custom-close { font-size: 18px; }
+#clock { color: @dim; }
+
+#workspaces { padding: 0 8px; }
 #workspaces button {
   all: initial;
-  padding: 0 10px;
-  margin: 0 2px;
-  min-width: 14px;
+  font-family: 'JetBrainsMono Nerd Font';
+  color: @dim;
+  padding: 0 9px;
+  min-width: 18px;
 }
+#workspaces button.active { color: @fg; background: rgba(255, 255, 255, 0.12); border-radius: 10px; }
 #workspaces button.empty { opacity: 0.5; }
-#workspaces button.active { color: @accent; }
 
-#custom-launcher, #custom-keyboard, #custom-rotate, #custom-close,
-#bluetooth, #network, #pulseaudio, #backlight, #battery {
-  min-width: 22px;
-  padding: 0 12px;
-  font-size: 20px;
-}
-#custom-launcher, #custom-control { color: @accent; }
-#custom-control { min-width: 22px; padding: 0 12px; font-size: 20px; }
-
-/* Volume and brightness sliders, wide enough for a finger. */
-#pulseaudio-slider, #backlight-slider { padding: 0 6px; }
-#pulseaudio-slider slider, #backlight-slider slider {
-  min-height: 22px; min-width: 22px; border-radius: 11px;
-  background-color: @foreground; box-shadow: none; border: none;
-}
-#pulseaudio-slider trough, #backlight-slider trough {
-  min-height: 10px; min-width: 130px; border-radius: 0; background-color: #292e42;
-}
-#pulseaudio-slider highlight, #backlight-slider highlight { border-radius: 0; background-color: @accent; }
+#mpris.paused { color: @dim; }
 #battery.warning { color: #e0af68; }
 #battery.critical { color: #f7768e; }
-tooltip { padding: 4px; }
+#pulseaudio.muted { color: @dim; }
+tooltip { background: #1a1b26; border-radius: 10px; }

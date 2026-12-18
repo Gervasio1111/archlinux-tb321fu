@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Wallpaper for the Hyprland session (swaybg).
+#   tb321fu-wallpaper            restore the saved one (Hyprland autostart)
+#   tb321fu-wallpaper FILE       set FILE and remember it
+#   tb321fu-wallpaper --pick     choose from the installed wallpapers or a file
+set -u
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/tb321fu
+saved=$conf/wallpaper
+default=/usr/share/wallpapers/Flow/contents/images_dark/5120x2880.jpg
+
+# Largest landscape image of a KDE wallpaper package (dark variant first).
+best_image() {
+    local d=$1 f
+    for sub in images_dark images; do
+        f=$(ls "$d/contents/$sub"/* 2>/dev/null |
+            awk -F/ '{n=$NF; sub(/\..*/,"",n); split(n,a,"x"); if (a[1]+0 > a[2]+0) print a[1]*a[2], $0}' |
+            sort -n | tail -1 | cut -d' ' -f2-)
+        [ -n "$f" ] && { echo "$f"; return; }
+    done
+}
+
+apply() {
+    pkill -x swaybg
+    swaybg -m fill -i "$1" >/dev/null 2>&1 &
+    disown
+}
+
+case ${1:-} in
+"")
+    f=$(cat "$saved" 2>/dev/null)
+    [ -f "$f" ] || f=$default
+    [ -f "$f" ] && apply "$f"
+    ;;
+--pick)
+    names=()
+    for d in /usr/share/wallpapers/*/; do
+        [ -d "$d/contents" ] && names+=("$(basename "$d")")
+    done
+    choice=$(zenity --list --title "Wallpaper" --text "Choose a wallpaper" \
+        --column Wallpaper "${names[@]}" "Other file…" --width 520 --height 720 2>/dev/null) || exit 0
+    if [ "$choice" = "Other file…" ]; then
+        f=$(zenity --file-selection --title "Wallpaper" --filename "$HOME/Pictures/" \
+            --file-filter "Images | *.png *.jpg *.jpeg *.webp" 2>/dev/null) || exit 0
+    else
+        f=$(best_image "/usr/share/wallpapers/$choice")
+    fi
+    [ -f "$f" ] && exec "$0" "$f"
+    ;;
+*)
+    [ -f "$1" ] || { echo "no such file: $1" >&2; exit 1; }
+    mkdir -p "$conf"
+    printf '%s\n' "$1" > "$saved"
+    apply "$1"
+    ;;
+esac

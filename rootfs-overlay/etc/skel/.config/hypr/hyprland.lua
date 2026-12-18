@@ -40,6 +40,7 @@ end
 hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
     hl.exec_cmd("swaync")          -- notifications and the control centre
+    hl.exec_cmd("tb321fu-wallpaper")  -- saved wallpaper (tb321fu-personalize)
     hl.exec_cmd("swayosd-server")
     hl.exec_cmd(keyboard)
     hl.exec_cmd("hypridle")
@@ -87,6 +88,10 @@ hl.config({
              background_color = "rgb(1a1b26)" },
 })
 
+-- Blur behind the bar's pills and the control centre (when blur is on).
+hl.layer_rule({ name = "tb321fu-blur-bar", match = { namespace = "^(waybar|swaync-control-center)$" },
+                blur = true, ignore_alpha = 0.2 })
+
 hl.curve("easeOutQuint", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
 hl.curve("linear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
 hl.curve("almostLinear", { type = "bezier", points = { { 0.5, 0.5 }, { 0.75, 1.0 } } })
@@ -117,7 +122,7 @@ hl.config({
 -- Settings windows opened from the bar (Wi-Fi, Bluetooth, sound) float centred.
 hl.window_rule({
     name = "tb321fu-float",
-    match = { class = "^tb321fu\\.float$" },
+    match = { class = "^(tb321fu\\.float|zenity)$" },
     float = true,
     center = true,
     size = { 1000, 650 },
@@ -182,6 +187,16 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("swayosd-client --output-volume 
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
+
+---------------- Transparency and blur (tb321fu-personalize) ----------------
+pcall(function()
+    local path = os.getenv("HOME") .. "/.config/hypr/look.lua"
+    local f = io.open(path, "r")
+    if f then
+        f:close()
+        dofile(path)
+    end
+end)
 
 ---------------- Personal settings ----------------
 -- ~/.config/hypr/local.lua, if present, is read last.
