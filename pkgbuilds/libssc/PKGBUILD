@@ -1,0 +1,42 @@
+# libssc from GUF296's TB321FU branch with armada-tb321fu's fixes, in place of
+# Arch Linux ARM's (same soname, libssc.so.2, so ALARM's iio-sensor-proxy uses
+# it unchanged). The fixes matter on this tablet: an open the SSC never
+# confirms fails instead of hanging iio-sensor-proxy, and client references
+# are released. pkgrel stays above ALARM's 0.4.4-1.
+pkgname=libssc
+pkgver=0.4.4
+pkgrel=50
+_commit=b7719402d5d45f64d8ac533ff02698fdd84e1edc
+pkgdesc="Library to access sensors of the Qualcomm Sensor Core (TB321FU branch)"
+arch=('aarch64')
+url="https://github.com/GUF296/libssc"
+license=('GPL-3.0-or-later')
+depends=('glib2' 'glibc' 'libqmi' 'libqrtr-glib' 'protobuf-c')
+makedepends=('meson' 'ninja' 'protobuf')
+options=(!debug)
+source=("libssc-$_commit.tar.gz::$url/archive/$_commit.tar.gz"
+        libssc-0001-max-sample-rate.patch
+        libssc-0002-release-the-client-reference-taken-in-open-and-close.patch
+        libssc-0003-fail-an-open-that-is-never-confirmed.patch
+        libssc-0004-log-a-failed-disable-before-handing-its-error-to-the-task.patch)
+sha256sums=('fee5909247272c45340d4a0632726710d8fc6434a2ecc67ed2a1ec83cb98d5fd'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+prepare() {
+  cd libssc-$_commit
+  local p
+  for p in "$srcdir"/libssc-000*.patch; do
+    patch -p1 --batch --forward < "$p"
+  done
+}
+
+build() {
+  arch-meson libssc-$_commit build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  rm -rf "$pkgdir"/usr/lib/girepository-1.0 "$pkgdir"/usr/share/gir-1.0
+  install -Dm644 libssc-$_commit/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

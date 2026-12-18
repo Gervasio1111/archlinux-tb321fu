@@ -5,8 +5,9 @@
 
 ---------------- Screen ----------------
 -- The panel is portrait (1600x2560); transform turns it to landscape:
--- 0 normal, 1 = 90°, 2 = 180°, 3 = 270°. If the picture is upside down, change
--- 3 to 1 here, or rotate with the gesture (3 fingers down) or SUPER+R.
+-- 0 normal, 1 = 90°, 2 = 180°, 3 = 270°. Auto-rotate (tb321fu-autorotate)
+-- follows the accelerometer; the bar's rotate button locks or unlocks it, and
+-- the gesture (3 fingers down) or SUPER+R rotates by hand (and locks it).
 local panel = "DSI-1"
 local transform = 3
 local scale = 1.6
@@ -24,7 +25,11 @@ local function apply_rotation(t)
     } })
 end
 
-apply_rotation(transform)
+-- A config reload keeps the current rotation.
+do
+    local ok, m = pcall(hl.get_monitor, panel)
+    apply_rotation(ok and m and m.transform or transform)
+end
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })  -- external (USB-C)
 
 -- Rotate the panel 90° (bind, gesture, and the waybar button through
@@ -33,6 +38,13 @@ function tb321fu_rotate()
     local m = hl.get_monitor(panel)
     local t = ((m and m.transform or transform) + 1) % 4
     apply_rotation(t)
+    hl.exec_cmd("tb321fu-autorotate off")
+    return hl.dsp.no_op()
+end
+
+-- Set a rotation (tb321fu-autorotate: `hyprctl dispatch 'tb321fu_set_rotation(3)'`).
+function tb321fu_set_rotation(t)
+    apply_rotation(t % 4)
     return hl.dsp.no_op()
 end
 
@@ -44,6 +56,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("swayosd-server")
     hl.exec_cmd(keyboard)
     hl.exec_cmd("hypridle")
+    hl.exec_cmd("tb321fu-autorotate")      -- screen follows the accelerometer
+    hl.exec_cmd("tb321fu-autobrightness")  -- brightness from the light sensor
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
     -- Loads hyprgrass (from the hyprgrass package) and reloads this config.
     hl.exec_cmd("tb321fu-hyprgrass-autostart")

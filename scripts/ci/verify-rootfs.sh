@@ -134,7 +134,7 @@ if command -v Hyprland >/dev/null 2>&1; then
         fi
     fi
     # Commands the session starts or binds.
-    for c in waybar hypridle hyprpm hyprctl kitty fuzzel nwg-drawer swaybg zenity playerctl curl swaync swaync-client pavucontrol systemsettings dolphin swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl notify-send jq; do
+    for c in waybar hypridle hyprpm hyprctl kitty fuzzel nwg-drawer swaybg zenity playerctl curl swaync swaync-client pavucontrol systemsettings dolphin swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl notify-send jq monitor-sensor stdbuf flock awk; do
         grep -rqw "$c" "$conf" "$home/.config/waybar" /usr/local/bin 2>/dev/null && need_cmd "$c" "the Hyprland session"
     done
 fi
@@ -162,6 +162,28 @@ if pacman -Q plasma-desktop >/dev/null 2>&1; then
 fi
 if grep -rqs "JetBrainsMono Nerd Font" "$home/.config"; then
     fc-list 2>/dev/null | grep -q "JetBrainsMono Nerd Font" && ok "JetBrainsMono Nerd Font" || err "configs use JetBrainsMono Nerd Font, not installed"
+fi
+
+# Sensors (rotation, light): hexagonrpcd brings up the SSC, iio-sensor-proxy
+# reads it through libssc (ours, the TB321FU branch).
+if [ -f /etc/systemd/system/tb321fu-sns-init.service ]; then
+    command -v hexagonrpcd >/dev/null && ok "hexagonrpcd ($(pacman -Q hexagonrpc 2>/dev/null))" ||
+        err "tb321fu-sns-init needs hexagonrpcd (package hexagonrpc), not installed"
+    [ -x /usr/local/libexec/tb321fu/sns-init ] || err "/usr/local/libexec/tb321fu/sns-init missing or not executable"
+    [ -d /usr/share/qcom/sm8650/Lenovo/tb321fu/sensors/config ] &&
+        ok "SSC sensor configuration ($(ls /usr/share/qcom/sm8650/Lenovo/tb321fu/sensors/config | wc -l) files)" ||
+        err "no /usr/share/qcom/sm8650/Lenovo/tb321fu/sensors/config: the SSC has no sensor list"
+    case $(pacman -Q libssc 2>/dev/null) in
+        "libssc 0.4.4-50") ok "libssc from the tb321fu repository" ;;
+        "") err "libssc not installed (iio-sensor-proxy's SSC backend)" ;;
+        *) warn "libssc is $(pacman -Q libssc), not the tb321fu build: opens the SSC never confirms can hang iio-sensor-proxy" ;;
+    esac
+    for f in /etc/udev/rules.d/81-tb321fu-sensors.rules /etc/systemd/system/iio-sensor-proxy.service.d/20-tb321fu-ssc.conf; do
+        [ -f "$f" ] || err "$f missing"
+    done
+    systemctl is-enabled tb321fu-sns-init.service >/dev/null 2>&1 || err "tb321fu-sns-init.service not enabled"
+    ldd /usr/lib/iio-sensor-proxy 2>/dev/null | grep -q libssc || ldd "$(command -v iio-sensor-proxy 2>/dev/null || echo /usr/lib/iio-sensor-proxy/iio-sensor-proxy)" 2>/dev/null | grep -q libssc ||
+        warn "iio-sensor-proxy does not link libssc: no SSC backend"
 fi
 
 echo "verify: $errors error(s), $warnings warning(s)"

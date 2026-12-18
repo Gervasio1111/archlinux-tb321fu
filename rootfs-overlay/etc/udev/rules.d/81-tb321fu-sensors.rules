@@ -1,0 +1,9 @@
+# Lenovo TB321FU: iio-sensor-proxy's SSC backend (accelerometer for screen
+# rotation, light, proximity, compass), as in armada-tb321fu / GUF296.
+ACTION=="remove", GOTO="tb321fu_sensors_end"
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-light ssc-proximity ssc-compass", ENV{ACCEL_MOUNT_MATRIX}="-1,0,0;0,-1,0;0,0,1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="iio-sensor-proxy.service"
+# The kernel's tb321fu-als IIO device only shows what Armada's bridge writes
+# into it (0 lux here): keep iio-sensor-proxy on the SSC light sensor. Runs
+# after 80-iio-sensor-proxy.rules.
+SUBSYSTEM=="iio", KERNELS=="tb321fu-als", ENV{IIO_SENSOR_PROXY_TYPE}=""
+LABEL="tb321fu_sensors_end"

@@ -1,0 +1,46 @@
+# hexagonrpcd: answers the Qualcomm ADSP's remote file calls over FastRPC.
+# On the TB321FU the ADSP sensor PD (SSC) reads its configuration and sensor
+# registry through it; without it iio-sensor-proxy finds no accelerometer
+# (screen rotation) and no light sensor. Not in Arch Linux ARM.
+# GUF296's TB321FU branch (tb321fu-qcom-sns-20260626.1), as packaged by
+# armada-tb321fu (packages/tb321fu-sensors), with the registry under
+# /var/lib/qcom-sns.
+pkgname=hexagonrpc
+pkgver=0.5.0.r86d7a13
+pkgrel=1
+_commit=86d7a139ef35bb2e62ea13bd7b166a1ec08a4b97
+pkgdesc="FastRPC daemon serving files to Qualcomm Hexagon DSPs (TB321FU sensor branch)"
+arch=('aarch64')
+url="https://github.com/GUF296/hexagonrpc"
+license=('GPL-3.0-or-later')
+depends=('glibc')
+makedepends=('meson' 'ninja')
+options=(!debug)
+source=("hexagonrpc-$_commit.tar.gz::$url/archive/$_commit.tar.gz"
+        hexagonrpc-0001-answer-a-request-it-cannot-serve.patch)
+sha256sums=('032011c75d22179207a7dca9430042133b976487e282b38141bb243f0ed20405'
+            'SKIP')
+
+prepare() {
+  cd hexagonrpc-$_commit
+  patch -p1 --batch --forward < "$srcdir/hexagonrpc-0001-answer-a-request-it-cannot-serve.patch"
+  sed -i \
+    -e 's#Y700_REGISTRY_ROOT#QCOM_SNS_REGISTRY_ROOT#g' \
+    -e 's#/var/lib/y700-sns/persist/sensors/registry#/var/lib/qcom-sns/persist/sensors/registry#g' \
+    hexagonrpcd/apps_std.c
+  grep -q 'QCOM_SNS_REGISTRY_ROOT "/var/lib/qcom-sns/persist/sensors/registry"' hexagonrpcd/apps_std.c
+}
+
+build() {
+  arch-meson hexagonrpc-$_commit build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  # tb321fu-sns-init.service starts it; the generic upstream units would start
+  # a second copy on the same DSP. Nothing links against libhexagonrpc.
+  rm -rf "$pkgdir"/usr/lib/systemd
+  rm -f "$pkgdir"/usr/lib/libhexagonrpc.so
+  install -Dm644 hexagonrpc-$_commit/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}
