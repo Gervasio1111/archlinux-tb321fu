@@ -183,13 +183,23 @@ class Pen:
         os.write(self.out, b"".join(EVENT.pack(0, 0, t, c, v) for t, c, v in events)
                  + EVENT.pack(0, 0, EV_SYN, 0, 0))
 
-    def touch_down(self):
+    def touch_down(self, tap=False):
         # Start the stroke where the tip landed, then jump to where it is.
         x, y = self.val.get(ABS_X, self.x0), self.val.get(ABS_Y, self.y0)
         # libinput takes the tip from the pressure: a tap needs its real pressure.
         p = max(self.val.get(ABS_PRESSURE, 0), self.pmax, 1)
+        if tap:
+            # A tap is sent only when the pen lifts. Sent as it is, tip down
+            # and up land in one frame with pressure 0 after libinput's
+            # threshold, and Qt Quick (Plasma's settings pages, Kirigami apps)
+            # ignores it: give it a firm pressure and a moment between them.
+            p = max(p, 1500)
         self.send([(EV_ABS, ABS_X, self.x0), (EV_ABS, ABS_Y, self.y0),
                    (EV_ABS, ABS_PRESSURE, p), (EV_KEY, BTN_TOUCH, 1)])
+        if tap:
+            time.sleep(0.04)
+            self.send([(EV_ABS, ABS_PRESSURE, p - 1)])
+            time.sleep(0.02)
         if (x, y) != (self.x0, self.y0):
             self.send([(EV_ABS, ABS_X, x), (EV_ABS, ABS_Y, y)])
         self.state = "down"
@@ -235,7 +245,7 @@ class Pen:
         if keys.get(BTN_TOOL_PEN) == 0 or keys.get(BTN_TOUCH) == 0:
             # Lift (or out of range): a quick tap becomes a click now.
             if self.state == "pending" and keys.get(BTN_TOOL_PEN) != 0:
-                self.touch_down()
+                self.touch_down(tap=True)
             if self.state == "held":
                 events = [e for e in events if not (e[0] == EV_KEY and e[1] == BTN_TOUCH)]
             self.state = "up"
