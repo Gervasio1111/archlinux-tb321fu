@@ -1,0 +1,7 @@
+[Unit]
+Description=Lenovo Tab Pen Plus button as right click (%I)
+BindsTo=dev-input-%i.device
+After=dev-input-%i.device
+
+[Service]
+ExecStart=/usr/local/libexec/tb321fu/pen-button /dev/input/%I

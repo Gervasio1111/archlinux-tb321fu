@@ -5,3 +5,13 @@
 ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="NVTCapacitivePen", \
   ENV{EVDEV_ABS_00}="::135", ENV{EVDEV_ABS_01}="::135", \
   ENV{EVDEV_ABS_1A}="::57", ENV{EVDEV_ABS_1B}="::57", RUN{builtin}+="keyboard"
+
+# Press and hold for a right click: tb321fu-pen-longpress grabs the pen and
+# re-emits it as "TB321FU Pen" (settings in /etc/tb321fu/pen.conf).
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="NVTCapacitivePen", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="tb321fu-pen-longpress@%k.service"
+
+# The pen's one button arrives over Bluetooth as a meaningless consumer key;
+# tb321fu-pen-button turns it into a right click.
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Lenovo Tab Pen Plus Consumer Control", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="tb321fu-pen-button@%k.service"

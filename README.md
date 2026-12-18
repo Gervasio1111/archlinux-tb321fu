@@ -19,6 +19,7 @@ Two desktops ship side by side, chosen at the login screen:
 | Display | BOE and CSOT panels, 165 Hz by default; GRUB entries for the other panel and for the BOE 120 Hz class |
 | Touch | 10-point touch; follows screen rotation in both desktops |
 | Pen (Lenovo Tab Pen Plus) | Works in the **BOE 120 Hz class** GRUB entry: position, pressure, tilt, hover. Not yet in the 165 Hz class (see Known issues) |
+| Pen right click | Hold the tip still for 0.6 s (`tb321fu-pen-longpress`, settings in `/etc/tb321fu/pen.conf`); the pen's button too, when it reaches the tablet |
 | On-screen keyboard | [LinuxKeyboard](linuxkeyboard/) (Rust + GTK4) in Hyprland; plasma-keyboard in Plasma, on the login and lock screens |
 | Auto-rotation | Accelerometer through the Qualcomm sensor hub (SSC): KWin rotates on its own, Hyprland through `tb321fu-autorotate`; the login screen starts in landscape |
 | Auto-brightness | Ambient light sensor through the SSC, `tb321fu-autobrightness` (pauses for 10 minutes after a manual change) |
@@ -35,6 +36,9 @@ Two desktops ship side by side, chosen at the login screen:
   **"(BOE panel, 120 Hz class)"** in GRUB to use it. Making it work at
   165 Hz, as Lenovo's Android does, is in progress.
 - In the 120 Hz class the first login screen does not rotate yet.
+- The pen's button only reaches the tablet over Bluetooth, and rarely: the
+  pen seems to need Lenovo's own setup, which is undocumented. Hold the tip
+  still for a right click instead.
 - Unloading the touch driver (`modprobe -r nt36523_ts`) crashes it; reboot
   instead.
 
@@ -104,6 +108,8 @@ Back up the `boot_a` and `super` partitions before replacing another system.
 
 Highlights, newest first. The full history is in the git log.
 
+- **Pen right click:** press and hold for a right click; the pen's
+  Bluetooth button is mapped to a right click when it arrives.
 - **Pen:** libinput ignored the pen because the driver gave its axes no
   resolution ("missing tablet capabilities: resolution"); the driver and a
   udev rule now set it. The pen no longer flickers out of range on the
