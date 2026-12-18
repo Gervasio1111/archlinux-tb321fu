@@ -1,0 +1,53 @@
+/* Control centre and notifications: Omarchy's Tokyo Night, large touch targets. */
+@define-color bg #1a1b26;
+@define-color bg2 #24283b;
+@define-color sel #292e42;
+@define-color fg #a9b1d6;
+@define-color accent #7aa2f7;
+
+* { font-family: "JetBrainsMono Nerd Font"; font-size: 15px; color: @fg; }
+
+.control-center {
+  background: @bg;
+  border: 2px solid @accent;
+  border-radius: 0;
+  padding: 12px;
+}
+.notification-row .notification-background .notification,
+.floating-notifications .notification {
+  background: @bg;
+  border: 2px solid @accent;
+  border-radius: 0;
+  padding: 8px;
+}
+.notification-group { background: transparent; }
+.widget-title, .widget-dnd { margin: 8px 4px; }
+.widget-title > button, .widget-dnd > switch {
+  background: @bg2; border-radius: 0; border: 1px solid @sel; padding: 6px 12px;
+}
+.widget-dnd > switch:checked { background: @accent; }
+
+.widget-buttons-grid { padding: 4px 0 10px 0; }
+.widget-buttons-grid > flowbox > flowboxchild > button {
+  background: @bg2;
+  border: 1px solid @sel;
+  border-radius: 0;
+  min-height: 56px;
+  margin: 3px;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked {
+  background: @accent;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked label { color: @bg; }
+
+.widget-volume, .widget-slider {
+  background: @bg2;
+  padding: 10px 12px;
+  margin: 4px 0;
+}
+.widget-volume label, .widget-slider label { font-size: 22px; margin-right: 10px; }
+scale trough { min-height: 14px; background: @sel; border-radius: 0; }
+scale highlight { background: @accent; border-radius: 0; }
+scale slider { min-width: 26px; min-height: 26px; background: @fg; border-radius: 13px; }
+
+.widget-mpris { background: @bg2; margin: 4px 0; padding: 8px; }

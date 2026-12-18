@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Touch app launcher: nwg-drawer full screen (GTK scrolls with the finger the
+# right way round; fuzzel stays on SUPER+D for keyboards). Running it again
+# closes it.
+pkill -x nwg-drawer && exit 0
+exec nwg-drawer -ovl -c 6 -is 72 -nofs -fm dolphin -term kitty -i Papirus-Dark \
+    -pbsize 48 \
+    -pblock "hyprlock" \
+    -pbexit "hyprctl dispatch 'hl.dsp.exit()'" \
+    -pbreboot "systemctl reboot" \
+    -pbpoweroff "systemctl poweroff"

@@ -1,0 +1,9 @@
+/* App drawer (touch launcher) in Omarchy's Tokyo Night. */
+window { background-color: rgba(26, 27, 38, 0.94); color: #a9b1d6; }
+#searchbox { background: #24283b; color: #c0caf5; border: 2px solid #7aa2f7; border-radius: 0; font-size: 18px; min-height: 44px; }
+button, image { background: none; border: none; box-shadow: none; }
+button { color: #a9b1d6; padding: 10px; font-size: 15px; }
+button:hover, button:focus { background-color: rgba(122, 162, 247, 0.18); border-radius: 0; }
+#category-button { margin: 0 6px; font-size: 16px; }
+#pinned-box { border-bottom: 1px dotted #414868; padding-bottom: 6px; }
+#files-box { border: 1px dotted #414868; border-radius: 0; }

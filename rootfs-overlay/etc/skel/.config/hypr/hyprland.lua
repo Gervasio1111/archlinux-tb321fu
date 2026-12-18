@@ -12,7 +12,7 @@ local transform = 3
 local scale = 1.6
 
 local terminal = "kitty"
-local launcher = "fuzzel"
+local launcher = "tb321fu-apps"   -- touch app drawer (nwg-drawer); fuzzel on SUPER+D
 local keyboard = "linuxkeyboard"   -- running it again shows/hides the keyboard
 
 local function apply_rotation(t)
@@ -39,7 +39,7 @@ end
 ---------------- Autostart ----------------
 hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
-    hl.exec_cmd("mako")
+    hl.exec_cmd("swaync")          -- notifications and the control centre
     hl.exec_cmd("swayosd-server")
     hl.exec_cmd(keyboard)
     hl.exec_cmd("hypridle")
@@ -52,6 +52,7 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("GTK_THEME", "Adwaita:dark")
 
 ---------------- Look ----------------
 -- Omarchy's look (https://github.com/basecamp/omarchy, MIT) with its Tokyo
@@ -138,6 +139,8 @@ if hl.plugin.hyprgrass then
     hg.bind({ pattern = { kind = "edge", origin = "d", direction = "u" }, action = hl.dsp.exec_cmd(keyboard) })
     -- Swipe down from the top edge: app launcher
     hg.bind({ pattern = { kind = "edge", origin = "u", direction = "d" }, action = hl.dsp.exec_cmd(launcher) })
+    -- Swipe left from the right edge: control centre (Wi-Fi, Bluetooth, volume, brightness...)
+    hg.bind({ pattern = { kind = "edge", origin = "r", direction = "l" }, action = hl.dsp.exec_cmd("swaync-client -t -sw") })
     -- 3 fingers down: rotate the screen
     hg.bind({ pattern = { kind = "swipe", fingers = 3, direction = "down" }, action = function() tb321fu_rotate() end })
     -- 4 fingers down: close the window; 4 fingers up: fullscreen
@@ -154,7 +157,9 @@ end
 ---------------- Physical keyboard ----------------
 local mod = "SUPER"
 hl.bind(mod .. " + Return", hl.dsp.exec_cmd(terminal))
-hl.bind(mod .. " + D", hl.dsp.exec_cmd(launcher))
+hl.bind(mod .. " + D", hl.dsp.exec_cmd("fuzzel"))
+hl.bind(mod .. " + A", hl.dsp.exec_cmd(launcher))
+hl.bind(mod .. " + N", hl.dsp.exec_cmd("swaync-client -t -sw"))
 hl.bind(mod .. " + Q", hl.dsp.window.close())
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
 hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))

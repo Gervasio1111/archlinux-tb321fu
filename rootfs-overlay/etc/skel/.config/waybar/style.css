@@ -31,7 +31,19 @@
   padding: 0 12px;
   font-size: 20px;
 }
-#custom-launcher { color: @accent; }
+#custom-launcher, #custom-control { color: @accent; }
+#custom-control { min-width: 22px; padding: 0 12px; font-size: 20px; }
+
+/* Volume and brightness sliders, wide enough for a finger. */
+#pulseaudio-slider, #backlight-slider { padding: 0 6px; }
+#pulseaudio-slider slider, #backlight-slider slider {
+  min-height: 22px; min-width: 22px; border-radius: 11px;
+  background-color: @foreground; box-shadow: none; border: none;
+}
+#pulseaudio-slider trough, #backlight-slider trough {
+  min-height: 10px; min-width: 130px; border-radius: 0; background-color: #292e42;
+}
+#pulseaudio-slider highlight, #backlight-slider highlight { border-radius: 0; background-color: @accent; }
 #battery.warning { color: #e0af68; }
 #battery.critical { color: #f7768e; }
 tooltip { padding: 4px; }
