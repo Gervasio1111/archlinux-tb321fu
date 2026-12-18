@@ -30,6 +30,14 @@ else
              "/usr/lib/modules/$kver/modules.dep"; do
         [ -s "$f" ] || err "missing or empty: $f"
     done
+    # pacman downloads in a Landlock sandbox: without it, -S/-Syu fail.
+    kcfg=/usr/lib/modules/$kver/build/.config
+    if [ -f "$kcfg" ]; then
+        grep -qx 'CONFIG_SECURITY_LANDLOCK=y' "$kcfg" && ok "kernel has Landlock (pacman sandbox)" \
+            || err "kernel without CONFIG_SECURITY_LANDLOCK: pacman cannot download packages"
+    else
+        warn "no $kcfg (linux-tb321fu-headers missing?): Landlock not checked"
+    fi
 fi
 ls /boot/Image* /boot/initramfs-linux.img >/dev/null 2>&1 && warn "leftover generic kernel files in /boot"
 [ -d /usr/lib/firmware/updates/qcom ] || err "firmware-tb321fu not installed (/usr/lib/firmware/updates/qcom)"
