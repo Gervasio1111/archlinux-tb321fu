@@ -13,7 +13,7 @@ arch=('aarch64')
 url="https://github.com/horriblename/hyprgrass"
 license=('BSD-3-Clause')
 depends=("hyprland>=${_hyprland_ver}" "hyprland<${_hyprland_ver}.1" 'gcc-libs' 'glibc')
-makedepends=('git' 'meson' 'ninja' 'glm' 'pkgconf' 'lua' 'pixman' 'libinput' 'wayland' 'libxkbcommon' 'libdrm')
+makedepends=('git' 'meson' 'ninja' 'cmake' 'glm' 'pkgconf' 'lua' 'pixman' 'libinput' 'wayland' 'libxkbcommon' 'libdrm')
 options=(!debug)
 source=("hyprgrass::git+https://github.com/horriblename/hyprgrass.git#commit=${_commit}"
         "wf-touch::git+https://github.com/WayfireWM/wf-touch.git")
