@@ -12,11 +12,10 @@
     "spacing": 6,
     "modules-left": ["custom/launcher", "mpris", "custom/weather"],
     "modules-center": ["clock", "hyprland/workspaces"],
-    "modules-right": ["custom/keyboard", "custom/rotate", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/personalize", "custom/control", "custom/close"],
+    "modules-right": ["custom/keyboard", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/personalize", "custom/control", "custom/close"],
 
     "custom/launcher":    { "format": "󰣇", "on-click": "tb321fu-apps", "tooltip-format": "Applications" },
     "custom/keyboard":    { "format": "󰌌", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
-    "custom/rotate":      { "exec": "tb321fu-autorotate status", "return-type": "json", "interval": "once", "signal": 8, "on-click": "tb321fu-autorotate toggle" },
     "custom/personalize": { "format": "󰸉", "on-click": "tb321fu-personalize", "tooltip-format": "Wallpaper and transparency" },
     "custom/close":       { "format": "󰅖", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
 

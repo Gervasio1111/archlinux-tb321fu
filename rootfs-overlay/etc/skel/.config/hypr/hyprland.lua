@@ -6,8 +6,8 @@
 ---------------- Screen ----------------
 -- The panel is portrait (1600x2560); transform turns it to landscape:
 -- 0 normal, 1 = 90°, 2 = 180°, 3 = 270°. Auto-rotate (tb321fu-autorotate)
--- follows the accelerometer; the bar's rotate button locks or unlocks it, and
--- the gesture (3 fingers down) or SUPER+R rotates by hand (and locks it).
+-- follows the accelerometer, as in Plasma; "Auto-rotate" in the control centre
+-- locks or unlocks it. With a keyboard, SUPER+R rotates by hand (and locks it).
 local panel = "DSI-1"
 local transform = 3
 local scale = 1.6
@@ -32,8 +32,7 @@ do
 end
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })  -- external (USB-C)
 
--- Rotate the panel 90° (bind, gesture, and the waybar button through
--- `hyprctl dispatch 'tb321fu_rotate()'`).
+-- Rotate the panel 90° by hand (SUPER+R).
 function tb321fu_rotate()
     local m = hl.get_monitor(panel)
     local t = ((m and m.transform or transform) + 1) % 4
@@ -160,8 +159,6 @@ if hl.plugin.hyprgrass then
     hg.bind({ pattern = { kind = "edge", origin = "u", direction = "d" }, action = hl.dsp.exec_cmd(launcher) })
     -- Swipe left from the right edge: control centre (Wi-Fi, Bluetooth, volume, brightness...)
     hg.bind({ pattern = { kind = "edge", origin = "r", direction = "l" }, action = hl.dsp.exec_cmd("swaync-client -t -sw") })
-    -- 3 fingers down: rotate the screen
-    hg.bind({ pattern = { kind = "swipe", fingers = 3, direction = "down" }, action = function() tb321fu_rotate() end })
     -- 4 fingers down: close the window; 4 fingers up: fullscreen
     hg.bind({ pattern = { kind = "swipe", fingers = 4, direction = "down" }, action = hl.dsp.window.close() })
     hg.bind({ pattern = { kind = "swipe", fingers = 4, direction = "up" }, action = hl.dsp.window.fullscreen() })

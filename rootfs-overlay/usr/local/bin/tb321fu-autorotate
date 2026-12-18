@@ -4,8 +4,8 @@
 # Display, "Automatic" orientation).
 #   tb321fu-autorotate [run]       follow the accelerometer (Hyprland autostart)
 #   tb321fu-autorotate toggle|on|off
-#   tb321fu-autorotate status      waybar JSON; enabled: true/false (swaync)
-# Turning it off keeps the current rotation; tb321fu-rotate rotates by hand.
+#   tb321fu-autorotate status      JSON for a waybar module; enabled: true/false (swaync)
+# Turning it off keeps the current rotation (SUPER+R rotates by hand).
 set -u
 state=${XDG_CONFIG_HOME:-$HOME/.config}/tb321fu/autorotate
 enabled() { [ "$(cat "$state" 2>/dev/null)" != off ]; }
