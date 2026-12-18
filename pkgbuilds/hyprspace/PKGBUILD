@@ -1,0 +1,32 @@
+# Hyprspace: workspace overview for Hyprland, with touch support. Built here
+# against the exact Hyprland that Arch Linux ARM ships, like hyprgrass. A
+# plugin only loads into the Hyprland version it was built for: _hyprland_ver
+# pins it, and a Hyprland update needs a rebuild (see Hyprspace's hyprpm.toml).
+pkgname=hyprspace
+pkgver=0.57.r8345bf6
+pkgrel=1
+_commit=8345bf6f623d486ca3f87f416ccf1412416eef08   # main after "Fixed For Hyprland 0.57"
+_hyprland_ver=0.57.2
+pkgdesc="Workspace overview plugin for Hyprland"
+arch=('aarch64')
+url="https://github.com/KZDKM/Hyprspace"
+license=('GPL-2.0-only')
+depends=("hyprland>=${_hyprland_ver}" "hyprland<${_hyprland_ver}.1" 'gcc-libs' 'glibc' 'pango' 'cairo')
+makedepends=('git' 'pkgconf' 'glm' 'lua' 'pixman' 'libinput' 'systemd-libs' 'wayland' 'libxkbcommon' 'libdrm')
+options=(!debug)
+source=("hyprspace::git+https://github.com/KZDKM/Hyprspace.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+build() {
+  cd hyprspace
+  local have
+  have=$(pkg-config --modversion hyprland)
+  [ "$have" = "$_hyprland_ver" ] || { echo "Hyprland headers are $have, PKGBUILD pins $_hyprland_ver" >&2; return 1; }
+  make all
+}
+
+package() {
+  cd hyprspace
+  install -Dm755 Hyprspace.so "$pkgdir/usr/lib/hyprspace/Hyprspace.so"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

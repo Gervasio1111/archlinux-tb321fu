@@ -141,8 +141,17 @@ if command -v Hyprland >/dev/null 2>&1; then
             err "the config uses hyprgrass but /usr/lib/hyprgrass/libhyprgrass.so is not installed"
         fi
     fi
+    if [ -f "$conf/hyprland.lua" ] && grep -q "plugin.overview" "$conf/hyprland.lua"; then
+        if [ -f /usr/lib/hyprspace/Hyprspace.so ]; then
+            ok "hyprspace $(pacman -Q hyprspace | awk '{print $2}') for hyprland $(pacman -Q hyprland | awk '{print $2}')"
+            ldd /usr/lib/hyprspace/Hyprspace.so | grep -q 'not found' &&
+                err "Hyprspace.so has unresolved libraries: $(ldd /usr/lib/hyprspace/Hyprspace.so | grep 'not found')"
+        else
+            err "the config uses Hyprspace (hl.plugin.overview) but /usr/lib/hyprspace/Hyprspace.so is not installed"
+        fi
+    fi
     # Commands the session starts or binds.
-    for c in waybar hypridle hyprpm hyprctl kitty fuzzel nwg-drawer swaybg zenity playerctl curl swaync swaync-client pavucontrol systemsettings dolphin swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl notify-send jq monitor-sensor stdbuf flock awk; do
+    for c in waybar hypridle hyprpm hyprctl kitty fuzzel nwg-drawer swaybg zenity playerctl curl swaync swaync-client pavucontrol systemsettings dolphin swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl plasma-settings nwg-bar pkill notify-send jq monitor-sensor stdbuf flock awk; do
         grep -rqw "$c" "$conf" "$home/.config/waybar" /usr/local/bin 2>/dev/null && need_cmd "$c" "the Hyprland session"
     done
 fi

@@ -12,12 +12,13 @@
     "spacing": 6,
     "modules-left": ["custom/launcher", "mpris", "custom/weather"],
     "modules-center": ["clock", "hyprland/workspaces"],
-    "modules-right": ["custom/keyboard", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/personalize", "custom/control", "custom/close"],
+    "modules-right": ["custom/keyboard", "pulseaudio", "backlight", "network", "bluetooth", "battery", "custom/personalize", "custom/control", "custom/close", "custom/power"],
 
     "custom/launcher":    { "format": "󰣇", "on-click": "tb321fu-apps", "tooltip-format": "Applications" },
     "custom/keyboard":    { "format": "󰌌", "on-click": "linuxkeyboard", "tooltip-format": "On-screen keyboard" },
     "custom/personalize": { "format": "󰸉", "on-click": "tb321fu-personalize", "tooltip-format": "Wallpaper and transparency" },
     "custom/close":       { "format": "󰅖", "on-click": "hyprctl dispatch 'hl.dsp.window.close()'", "tooltip-format": "Close window" },
+    "custom/power":       { "format": "󰐥", "on-click": "pkill -x nwg-bar || nwg-bar -i 96", "tooltip-format": "Log out, suspend, restart, power off" },
 
     "mpris": {
         "format": "{status_icon} {dynamic}",
@@ -56,11 +57,13 @@
         "format-wifi": "{icon} {essid}", "format-ethernet": "󰀂 Wired", "format-disconnected": "󰤮 Offline",
         "tooltip-format-wifi": "{essid} ({frequency} GHz)",
         "interval": 5,
-        "on-click": "kitty --class tb321fu.float -e nmtui"
+        "on-click": "plasma-settings -s -m kcm_mobile_wifi",
+        "on-click-right": "kitty --class tb321fu.float -e nmtui"
     },
     "bluetooth": {
         "format": "", "format-off": "󰂲", "format-disabled": "󰂲", "format-connected": "󰂱 {num_connections}", "format-no-controller": "",
-        "on-click": "kitty --class tb321fu.float -e bluetui"
+        "on-click": "plasma-settings -s -m kcm_bluetooth",
+        "on-click-right": "kitty --class tb321fu.float -e bluetui"
     },
     "battery": {
         "format": "{icon} {capacity}%", "format-charging": "󰂄 {capacity}%", "format-full": "󰁹 {capacity}%",

@@ -17,7 +17,7 @@ window#waybar { background: transparent; color: @fg; }
 
 #custom-launcher, #mpris, #custom-weather, #clock, #workspaces,
 #custom-keyboard, #pulseaudio, #backlight, #network,
-#bluetooth, #battery, #custom-personalize, #custom-control, #custom-close {
+#bluetooth, #battery, #custom-personalize, #custom-control, #custom-close, #custom-power {
   background-color: @pill;
   color: @fg;
   border-radius: 16px;
@@ -26,7 +26,7 @@ window#waybar { background: transparent; color: @fg; }
 }
 
 #custom-launcher { font-size: 18px; color: @accent; }
-#custom-keyboard, #custom-personalize, #custom-control, #custom-close { font-size: 18px; }
+#custom-keyboard, #custom-personalize, #custom-control, #custom-close, #custom-power { font-size: 18px; }
 #clock { color: @dim; }
 
 #workspaces { padding: 0 8px; }

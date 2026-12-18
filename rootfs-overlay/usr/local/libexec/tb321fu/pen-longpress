@@ -3,10 +3,14 @@
 # (NVTCapacitivePen) and re-emits it from a virtual tablet with the same axes.
 # When the tip goes down, the touch is held back until the pen moves more
 # than MOVE_MM (then the stroke starts where the tip landed) or lifts (a tap).
-# If it stays still for HOLD_MS, a virtual mouse clicks the right button at
-# the pointer instead, and the rest of that touch is dropped.
+# If it stays still for HOLD_MS, the pen's barrel button is clicked instead
+# (CLICK; Plasma rebinds it to a right click at the pen) and the rest of that
+# touch is dropped.
 # The pen's Bluetooth button becomes the same barrel button.
-# Settings: /etc/tb321fu/pen.conf (HOLD_MS=0 turns the hold off).
+# Palm rejection: while the pen is in range (and PALM_MS after it leaves),
+# the touchscreen is grabbed, so a resting hand does not touch anything.
+# Settings: /etc/tb321fu/pen.conf (HOLD_MS=0 turns the hold off, PALM_MS=0
+# the palm rejection).
 # Started per device by udev (61-tb321fu-pen.rules).
 import fcntl, os, select, struct, sys, time
 
@@ -22,10 +26,11 @@ UI_DEV_SETUP, UI_DEV_CREATE, UI_ABS_SETUP = 0x405C5503, 0x5501, 0x401C5504
 EVIOCGRAB, INPUT_PROP_DIRECT = 0x40044590, 1
 EVENT = struct.Struct("qqHHi")
 BLE_BUTTON_NAME, BLE_BUTTON_KEY = "Lenovo Tab Pen Plus Consumer Control", 240
+TOUCH_NAME, ABS_MT_SLOT, ABS_MT_TRACKING_ID = "NVTCapacitiveTouchScreen", 0x2F, 0x39
 
 
 def conf():
-    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus"}
+    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus", "PALM_MS": 300}
     try:
         for line in open("/etc/tb321fu/pen.conf"):
             k, _, v = line.partition("=")
@@ -46,8 +51,12 @@ def uinput(name, product, setup):
 
 
 class Pen:
-    def __init__(self, path, hold_ms, move_mm, click):
+    def __init__(self, path, hold_ms, move_mm, click, palm_ms=0):
         self.click = click
+        self.palm = palm_ms / 1000.0
+        self.touch = None        # the touchscreen, for palm rejection
+        self.slots, self.slot = {}, 0
+        self.grabbed, self.pen_in, self.pen_left = False, False, 0.0
         self.src = os.open(path, os.O_RDONLY)
         absinfo = {}
         for c in PEN_ABS:  # libinput needs a resolution: 135 units/mm, tilt 57/rad
@@ -83,6 +92,56 @@ class Pen:
         self.state = "up"        # up, pending (tip held back), down, held (right click sent)
         self.btn, self.btn_scan = None, 0.0
         self.t0 = self.x0 = self.y0 = self.pmax = 0
+
+    @staticmethod
+    def find_input(name):
+        for d in os.listdir("/sys/class/input"):
+            if not d.startswith("event"):
+                continue
+            try:
+                with open("/sys/class/input/%s/device/name" % d) as f:
+                    if f.read().strip() == name:
+                        return "/dev/input/" + d
+            except OSError:
+                continue
+        return None
+
+    def open_touch(self):
+        path = self.find_input(TOUCH_NAME) if self.palm > 0 else None
+        if path:
+            self.touch = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+
+    def read_touch(self):
+        # Only follows which fingers are down: grabbing while one is down
+        # would leave the compositor with a touch that never lifts.
+        try:
+            data = os.read(self.touch, EVENT.size * 64)
+        except BlockingIOError:
+            return
+        for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
+            _, _, t, c, v = EVENT.unpack_from(data, i)
+            if t == EV_ABS and c == ABS_MT_SLOT:
+                self.slot = v
+            elif t == EV_ABS and c == ABS_MT_TRACKING_ID:
+                if v < 0:
+                    self.slots.pop(self.slot, None)
+                else:
+                    self.slots[self.slot] = v
+
+    def palm_update(self):
+        if self.touch is None:
+            return None
+        now = time.monotonic()
+        want = self.pen_in or now < self.pen_left + self.palm
+        if want and not self.grabbed and not self.slots:
+            fcntl.ioctl(self.touch, EVIOCGRAB, 1)
+            self.grabbed = True
+        elif not want and self.grabbed:
+            fcntl.ioctl(self.touch, EVIOCGRAB, 0)
+            self.grabbed = False
+        if self.grabbed and not self.pen_in:
+            return max(0.0, self.pen_left + self.palm - now)
+        return None
 
     def open_button(self):
         # The pen's one button reaches the host only over Bluetooth, as a
@@ -164,6 +223,10 @@ class Pen:
 
     def frame(self, events):
         keys = {c: v for t, c, v in events if t == EV_KEY}
+        if BTN_TOOL_PEN in keys:
+            if self.pen_in and not keys[BTN_TOOL_PEN]:
+                self.pen_left = time.monotonic()
+            self.pen_in = bool(keys[BTN_TOOL_PEN])
         for t, c, v in events:
             if t == EV_ABS:
                 self.val[c] = v
@@ -204,20 +267,26 @@ class Pen:
 
     def run(self):
         events = []
+        self.open_touch()
         while True:
             timeout = 3.0  # look for the pen's Bluetooth button now and then
+            palm = self.palm_update()
+            if palm is not None:
+                timeout = min(timeout, palm)
             if self.state == "pending":
-                timeout = max(0.0, self.t0 + self.hold - time.monotonic())
+                timeout = min(timeout, max(0.0, self.t0 + self.hold - time.monotonic()))
             if self.btn is None and time.monotonic() >= self.btn_scan:
                 self.open_button()
-            fds = [self.src] + ([self.btn] if self.btn is not None else [])
+            fds = [self.src] + [fd for fd in (self.btn, self.touch) if fd is not None]
             ready = select.select(fds, [], [], timeout)[0]
             if not ready:
-                if self.state == "pending":
+                if self.state == "pending" and time.monotonic() >= self.t0 + self.hold:
                     self.right_click()
                 continue
             if self.btn in ready:
                 self.read_button()
+            if self.touch in ready:
+                self.read_touch()
             if self.src not in ready:
                 continue
             data = os.read(self.src, EVENT.size * 64)
@@ -236,6 +305,6 @@ class Pen:
 if __name__ == "__main__":
     c = conf()
     try:
-        Pen(sys.argv[1], c["HOLD_MS"], c["MOVE_MM"], c["CLICK"]).run()
+        Pen(sys.argv[1], c["HOLD_MS"], c["MOVE_MM"], c["CLICK"], c["PALM_MS"]).run()
     except OSError as e:  # the touch driver went away
         print("pen-longpress: %s" % e, file=sys.stderr)
