@@ -21,7 +21,7 @@ while the panel is on, to find what the pen needs in the 165 Hz class.
  
  #include <video/mipi_display.h>
  
-@@ -34,6 +35,17 @@
+@@ -34,6 +35,20 @@
  module_param(kirby_boe_class, int, 0444);
  MODULE_PARM_DESC(kirby_boe_class, "TB321FU BOE panel class: 165, 144 or 120 Hz");
  
@@ -36,10 +36,13 @@ while the panel is on, to find what the pen needs in the 165 Hz class.
 +module_param(kirby_pen_gate, bool, 0444);
 +MODULE_PARM_DESC(kirby_pen_gate, "TB321FU: open the pen digitizer gate (page 0x27 reg 0x78 = 0x80) after display-on");
 +
++/* The panel the debug dcs parameter writes to (see nt36523_dcs_param_set). */
++static struct panel_info *nt36523_dbg_pinfo;
++
  #define DSI_NUM_MIN 1
  
  static int nt36523_dcs_write_buf(struct mipi_dsi_device *dsi,
-@@ -793,6 +805,22 @@
+@@ -793,6 +808,22 @@
  	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf1, 0xaa);
  	mipi_dsi_dual_dcs_write_seq(dsi0, dsi1, 0xf2, 0x66);
  
@@ -62,7 +65,7 @@ while the panel is on, to find what the pen needs in the 165 Hz class.
  	return 0;
  }
  
-@@ -1731,6 +1759,7 @@
+@@ -1731,6 +1762,7 @@
  	struct panel_info *pinfo = mipi_dsi_get_drvdata(dsi);
  	int ret;
  
@@ -70,7 +73,7 @@ while the panel is on, to find what the pen needs in the 165 Hz class.
  	ret = mipi_dsi_detach(pinfo->dsi[0]);
  	if (ret < 0)
  		dev_err(&dsi->dev, "failed to detach from DSI0 host: %d\n", ret);
-@@ -1815,6 +1844,58 @@
+@@ -1815,6 +1847,56 @@
  	return pinfo->orientation;
  }
  
@@ -79,8 +82,6 @@ while the panel is on, to find what the pen needs in the 165 Hz class.
 + * "ff 10; fb 01; ff 27; 78 80; ff 10". Each ';'-separated group of hex
 + * bytes is one DCS write. Used to find what the TB321FU pen needs.
 + */
-+static struct panel_info *nt36523_dbg_pinfo;
-+
 +static int nt36523_dcs_param_set(const char *val, const struct kernel_param *kp)
 +{
 +	struct panel_info *pinfo = nt36523_dbg_pinfo;
@@ -129,7 +130,7 @@ while the panel is on, to find what the pen needs in the 165 Hz class.
  static const struct drm_panel_funcs nt36523_panel_funcs = {
  	.disable = nt36523_disable,
  	.prepare = nt36523_prepare,
-@@ -1890,6 +1971,7 @@
+@@ -1890,6 +1972,7 @@
  				     DRM_MODE_CONNECTOR_DSI);
  	if (IS_ERR(pinfo))
  		return PTR_ERR(pinfo);

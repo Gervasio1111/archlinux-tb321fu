@@ -233,6 +233,7 @@ if [ -n "$OVERLAY_DIR" ]; then
   # Enable the overlay's own units (they did not exist during provisioning).
   for u in "$OVERLAY_DIR"/etc/systemd/system/*.service; do
     [ -e "$u" ] || continue
+    case $u in *@.service) continue ;; esac  # templates start from udev
     alarm_run "$rootfs_dir" systemctl enable "$(basename "$u")"
   done
 fi
@@ -263,6 +264,7 @@ alarm_run "$rootfs_dir" pacman -Q > "$OUTPUT_DIR/packages.txt"
 ci_log "verifying the rootfs"
 overlay_units=""
 [ -n "$OVERLAY_DIR" ] && for u in "$OVERLAY_DIR"/etc/systemd/system/*.service; do
+  case $u in *@.service) continue ;; esac
   [ -e "$u" ] && overlay_units="$overlay_units $(basename "$u")"
 done
 install -m 0755 "$SCRIPT_DIR/verify-rootfs.sh" "$rootfs_dir/root/verify-rootfs.sh"

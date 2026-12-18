@@ -1,0 +1,172 @@
+#!/usr/bin/python3 -I
+# TB321FU pen: press and hold for a right click. Grabs the pen
+# (NVTCapacitivePen) and re-emits it from a virtual tablet with the same axes.
+# When the tip goes down, the touch is held back until the pen moves more
+# than MOVE_MM (then the stroke starts where the tip landed) or lifts (a tap).
+# If it stays still for HOLD_MS, a virtual mouse clicks the right button at
+# the pointer instead, and the rest of that touch is dropped.
+# Settings: /etc/tb321fu/pen.conf (HOLD_MS=0 turns the hold off).
+# Started per device by udev (61-tb321fu-pen.rules).
+import fcntl, os, select, struct, sys, time
+
+EV_SYN, EV_KEY, EV_REL, EV_ABS = 0, 1, 2, 3
+ABS_X, ABS_Y, ABS_PRESSURE = 0, 1, 0x18
+BTN_LEFT, BTN_RIGHT = 0x110, 0x111
+BTN_TOOL_PEN, BTN_TOUCH = 0x140, 0x14A
+PEN_KEYS = (BTN_TOOL_PEN, BTN_TOUCH, 0x14B, 0x14C)  # + BTN_STYLUS, BTN_STYLUS2
+PEN_ABS = (ABS_X, ABS_Y, ABS_PRESSURE, 0x19, 0x1A, 0x1B)  # + distance, tilt
+UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_RELBIT = 0x40045564, 0x40045565, 0x40045566
+UI_SET_ABSBIT, UI_SET_PROPBIT = 0x40045567, 0x4004556E
+UI_DEV_SETUP, UI_DEV_CREATE, UI_ABS_SETUP = 0x405C5503, 0x5501, 0x401C5504
+EVIOCGRAB, INPUT_PROP_DIRECT = 0x40044590, 1
+EVENT = struct.Struct("qqHHi")
+
+
+def conf():
+    c = {"HOLD_MS": 600, "MOVE_MM": 2.0}
+    try:
+        for line in open("/etc/tb321fu/pen.conf"):
+            k, _, v = line.partition("=")
+            if k.strip() in c:
+                c[k.strip()] = type(c[k.strip()])(v.split("#")[0].strip())
+    except (OSError, ValueError):
+        pass
+    return c
+
+
+def uinput(name, product, setup):
+    fd = os.open("/dev/uinput", os.O_WRONLY)
+    setup(fd)
+    fcntl.ioctl(fd, UI_DEV_SETUP, struct.pack("HHHH80sI", 0x06, 0x17EF, product, 1,
+                                              name.encode(), 0))
+    fcntl.ioctl(fd, UI_DEV_CREATE)
+    return fd
+
+
+class Pen:
+    def __init__(self, path, hold_ms, move_mm):
+        self.src = os.open(path, os.O_RDONLY)
+        absinfo = {}
+        for c in PEN_ABS:  # libinput needs a resolution: 135 units/mm, tilt 57/rad
+            a = list(struct.unpack("6i", fcntl.ioctl(self.src, 0x80184540 + c, bytes(24))))
+            a[5] = a[5] or {ABS_X: 135, ABS_Y: 135, 0x1A: 57, 0x1B: 57}.get(c, 0)
+            absinfo[c] = struct.pack("6i", *a)
+        res = struct.unpack("6i", absinfo[ABS_X])[5]
+        self.move2 = (move_mm * res) ** 2
+        self.hold = hold_ms / 1000.0
+
+        def tablet(fd):
+            fcntl.ioctl(fd, UI_SET_PROPBIT, INPUT_PROP_DIRECT)
+            for t in (EV_KEY, EV_ABS, EV_SYN):
+                fcntl.ioctl(fd, UI_SET_EVBIT, t)
+            for k in PEN_KEYS:
+                fcntl.ioctl(fd, UI_SET_KEYBIT, k)
+            for c in PEN_ABS:
+                fcntl.ioctl(fd, UI_SET_ABSBIT, c)
+                fcntl.ioctl(fd, UI_ABS_SETUP, struct.pack("HH", c, 0) + absinfo[c])
+
+        def mouse(fd):
+            for t in (EV_KEY, EV_REL, EV_SYN):
+                fcntl.ioctl(fd, UI_SET_EVBIT, t)
+            for k in (BTN_LEFT, BTN_RIGHT):
+                fcntl.ioctl(fd, UI_SET_KEYBIT, k)
+            for r in (0, 1):
+                fcntl.ioctl(fd, UI_SET_RELBIT, r)
+
+        self.out = uinput("TB321FU Pen", 0x0603, tablet)
+        self.mouse = uinput("TB321FU Pen hold click", 0x0604, mouse)
+        fcntl.ioctl(self.src, EVIOCGRAB, 1)
+        self.val = {}            # latest value of each axis
+        self.state = "up"        # up, pending (tip held back), down, held (right click sent)
+        self.t0 = self.x0 = self.y0 = self.pmax = 0
+
+    def send(self, events):
+        if not events:
+            return
+        os.write(self.out, b"".join(EVENT.pack(0, 0, t, c, v) for t, c, v in events)
+                 + EVENT.pack(0, 0, EV_SYN, 0, 0))
+
+    def touch_down(self):
+        # Start the stroke where the tip landed, then jump to where it is.
+        x, y = self.val.get(ABS_X, self.x0), self.val.get(ABS_Y, self.y0)
+        # libinput takes the tip from the pressure: a tap needs its real pressure.
+        p = max(self.val.get(ABS_PRESSURE, 0), self.pmax, 1)
+        self.send([(EV_ABS, ABS_X, self.x0), (EV_ABS, ABS_Y, self.y0),
+                   (EV_ABS, ABS_PRESSURE, p), (EV_KEY, BTN_TOUCH, 1)])
+        if (x, y) != (self.x0, self.y0):
+            self.send([(EV_ABS, ABS_X, x), (EV_ABS, ABS_Y, y)])
+        self.state = "down"
+
+    def right_click(self):
+        for v in (1, 0):
+            os.write(self.mouse, EVENT.pack(0, 0, EV_KEY, BTN_RIGHT, v)
+                     + EVENT.pack(0, 0, EV_SYN, 0, 0))
+        self.state = "held"
+
+    def frame(self, events):
+        keys = {c: v for t, c, v in events if t == EV_KEY}
+        for t, c, v in events:
+            if t == EV_ABS:
+                self.val[c] = v
+                if c == ABS_PRESSURE and self.state == "pending":
+                    self.pmax = max(self.pmax, v)
+        if keys.get(BTN_TOOL_PEN) == 0 or keys.get(BTN_TOUCH) == 0:
+            # Lift (or out of range): a quick tap becomes a click now.
+            if self.state == "pending" and keys.get(BTN_TOOL_PEN) != 0:
+                self.touch_down()
+            if self.state == "held":
+                events = [e for e in events if not (e[0] == EV_KEY and e[1] == BTN_TOUCH)]
+            self.state = "up"
+            self.send(events)
+            return
+        if keys.get(BTN_TOUCH) == 1 and self.hold > 0 and self.state == "up":
+            self.state, self.t0 = "pending", time.monotonic()
+            self.pmax = self.val.get(ABS_PRESSURE, 0)
+            self.x0, self.y0 = self.val.get(ABS_X, 0), self.val.get(ABS_Y, 0)
+        if self.state == "pending":
+            dx = self.val.get(ABS_X, 0) - self.x0
+            dy = self.val.get(ABS_Y, 0) - self.y0
+            if dx * dx + dy * dy > self.move2:
+                self.touch_down()
+                rest = [e for e in events if e[0] != EV_KEY or e[1] != BTN_TOUCH]
+                if rest:
+                    self.send(rest)
+            else:  # hold the touch back: no tip, no pressure, no motion
+                rest = [e for e in events if not (e[0] == EV_KEY and e[1] == BTN_TOUCH)
+                        and not (e[0] == EV_ABS and e[1] in (ABS_X, ABS_Y, ABS_PRESSURE))]
+                if rest:
+                    self.send(rest)
+            return
+        if self.state == "held":
+            return  # the right click took this touch
+        self.send(events)
+
+    def run(self):
+        events = []
+        while True:
+            timeout = None
+            if self.state == "pending":
+                timeout = max(0.0, self.t0 + self.hold - time.monotonic())
+            if not select.select([self.src], [], [], timeout)[0]:
+                if self.state == "pending":
+                    self.right_click()
+                continue
+            data = os.read(self.src, EVENT.size * 64)
+            if not data:
+                return
+            for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                _, _, t, c, v = EVENT.unpack_from(data, i)
+                if t == EV_SYN:
+                    if c == 0 and events:
+                        self.frame(events)
+                    events = []
+                elif t in (EV_KEY, EV_ABS):
+                    events.append((t, c, v))
+
+
+if __name__ == "__main__":
+    c = conf()
+    try:
+        Pen(sys.argv[1], c["HOLD_MS"], c["MOVE_MM"]).run()
+    except OSError as e:  # the touch driver went away
+        print("pen-longpress: %s" % e, file=sys.stderr)
