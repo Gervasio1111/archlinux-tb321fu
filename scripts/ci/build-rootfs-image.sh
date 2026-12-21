@@ -15,8 +15,8 @@
 #   ROOTFS_IMAGE_SIZE   default: 14G (grows to the whole partition on first boot)
 #   ROOTFS_LABEL        default: ALARMROOTFS
 #   HOSTNAME_NAME       default: y700
-#   DEFAULT_USER_NAME   default: alarm
-#   DEFAULT_USER_PASSWORD default: alarm
+#   DEFAULT_USER_NAME   default: user (ALARM's "alarm" account, renamed)
+#   DEFAULT_USER_PASSWORD default: user
 #   ROOT_PASSWORD       empty (default) locks the root account
 #   TZ_REGION           default: Europe/Lisbon
 #   LANG_NAME           default: en_US.UTF-8
@@ -46,8 +46,8 @@ BOOT_EXPORT_DIR=$(ci_abs_path "${BOOT_EXPORT_DIR:-$OUTPUT_DIR/boot-export}")
 ROOTFS_IMAGE_SIZE=${ROOTFS_IMAGE_SIZE:-14G}
 ROOTFS_LABEL=${ROOTFS_LABEL:-ALARMROOTFS}
 HOSTNAME_NAME=${HOSTNAME_NAME:-y700}
-DEFAULT_USER_NAME=${DEFAULT_USER_NAME:-alarm}
-DEFAULT_USER_PASSWORD=${DEFAULT_USER_PASSWORD:-alarm}
+DEFAULT_USER_NAME=${DEFAULT_USER_NAME:-user}
+DEFAULT_USER_PASSWORD=${DEFAULT_USER_PASSWORD:-user}
 ROOT_PASSWORD=${ROOT_PASSWORD:-}
 TZ_REGION=${TZ_REGION:-Europe/Lisbon}
 LANG_NAME=${LANG_NAME:-en_US.UTF-8}
@@ -132,8 +132,17 @@ for s in $ENABLE_SERVICES; do
   systemctl enable "$s" || echo "WARNING: could not enable $s"
 done
 
-# User: ALARM ships "alarm" (uid 1000).
-id -u "$DEFAULT_USER_NAME" >/dev/null 2>&1 || useradd -m -s /bin/bash "$DEFAULT_USER_NAME"
+# User: ALARM ships "alarm" (uid 1000). Rename it rather than add a second
+# account, so the desktop user keeps uid 1000 and the login screen lists one.
+if ! id -u "$DEFAULT_USER_NAME" >/dev/null 2>&1; then
+  if id -u alarm >/dev/null 2>&1; then
+    usermod -l "$DEFAULT_USER_NAME" -d "/home/$DEFAULT_USER_NAME" -m alarm
+    getent group alarm >/dev/null && groupmod -n "$DEFAULT_USER_NAME" alarm
+    usermod -c "$DEFAULT_USER_NAME" "$DEFAULT_USER_NAME"
+  else
+    useradd -m -s /bin/bash "$DEFAULT_USER_NAME"
+  fi
+fi
 echo "$DEFAULT_USER_NAME:$DEFAULT_USER_PASSWORD" | chpasswd
 for g in wheel video input audio; do
   getent group "$g" >/dev/null && usermod -aG "$g" "$DEFAULT_USER_NAME"

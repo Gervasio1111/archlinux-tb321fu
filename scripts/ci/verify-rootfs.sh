@@ -7,7 +7,7 @@
 # Environment: DEFAULT_USER_NAME, ENABLE_SERVICES, OVERLAY_UNITS (unit names).
 set -uo pipefail
 
-user=${DEFAULT_USER_NAME:-alarm}
+user=${DEFAULT_USER_NAME:-user}
 home=$(getent passwd "$user" | cut -d: -f6)
 errors=0 warnings=0
 err()  { echo "VERIFY ERROR: $*"; errors=$((errors + 1)); }
@@ -62,6 +62,10 @@ locale -a 2>/dev/null | grep -qix "$norm" || err "LANG=$lang is not generated (l
 
 # --- User -----------------------------------------------------------------------
 [ -n "$home" ] && [ -d "$home" ] || err "user $user has no home"
+[ "$(id -u "$user" 2>/dev/null)" = 1000 ] || err "user $user is not uid 1000"
+if [ "$user" != alarm ] && getent passwd alarm >/dev/null; then
+    err "ALARM's alarm account is still there next to $user"
+fi
 if [ -n "$home" ] && [ -d "$home/.config" ]; then
     bad=$(find "$home" ! -user "$user" | head -3)
     [ -z "$bad" ] || err "files in $home not owned by $user: $bad"

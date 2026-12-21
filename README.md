@@ -64,8 +64,9 @@ Two desktops ship side by side, chosen at the login screen:
    - `packages`: packages to build, in order; `none` reuses the ones already
      in the `tb321fu-repo` release.
    - `build_images`: when off, only packages are built and published.
-   - The default user's name and password are workflow inputs. The root
-     account is locked unless a root password is given.
+   - The default user's name and password are workflow inputs, `user` /
+     `user` by default (change the password after the first login). The
+     root account is locked unless a root password is given.
 3. The workflow runs on a GitHub ARM64 runner (`ubuntu-24.04-arm`):
    - it builds the packages in a clean Arch Linux ARM chroot and publishes
      them in the **`tb321fu-repo`** release (a pacman repository);

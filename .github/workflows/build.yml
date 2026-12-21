@@ -26,11 +26,11 @@ on:
       user_name:
         description: Desktop user
         type: string
-        default: alarm
+        default: user
       user_password:
         description: Initial password of that user (change it after the first login)
         type: string
-        default: alarm
+        default: user
 
 permissions:
   contents: write
