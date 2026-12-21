@@ -16,7 +16,7 @@
 window#waybar { background: transparent; color: @fg; }
 
 #custom-launcher, #mpris, #custom-weather, #clock, #workspaces,
-#custom-keyboard, #pulseaudio, #backlight, #network,
+#custom-keyboard, #network,
 #bluetooth, #battery, #custom-personalize, #custom-control, #custom-close, #custom-power {
   background-color: @pill;
   color: @fg;
@@ -50,5 +50,4 @@ window#waybar { background: transparent; color: @fg; }
 #mpris.paused { color: @dim; }
 #battery.warning { color: #e0af68; }
 #battery.critical { color: #f7768e; }
-#pulseaudio.muted { color: @dim; }
 tooltip { background: #1a1b26; border-radius: 10px; }
