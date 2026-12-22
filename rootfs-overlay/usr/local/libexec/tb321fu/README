@@ -4,3 +4,5 @@ From armada-tb321fu system_files (usr/libexec/tb321fu), unchanged except paths:
   usb-host              keeps the controller in host mode for the short-side port
   mark-boot-successful  marks the booted A/B slot successful; the ABL drops a
                         slot after 7 unconfirmed boots
+  firewall-setup        (ours) first boot: Omarchy's ufw rules, SSH only from
+                        private networks, LocalSend; ufw left off if it fails

@@ -14,7 +14,7 @@ fn main() -> gtk4::glib::ExitCode {
     // Instância única: correr `linuxkeyboard` com o teclado já aberto só activa a
     // instância que está a correr, que mostra/esconde o teclado (para atalhos e
     // gestos, ex. hyprgrass). Os dispositivos uinput só são criados na primeira.
-    let app = gtk4::Application::builder().application_id("pt.dca.linuxkeyboard").build();
+    let app = gtk4::Application::builder().application_id("org.tb321fu.LinuxKeyboard").build();
     let toggle: RefCell<Option<Rc<dyn Fn()>>> = RefCell::new(None);
     app.connect_activate(move |app| {
         if let Some(t) = toggle.borrow().as_ref() {

@@ -144,7 +144,7 @@ if command -v Hyprland >/dev/null 2>&1; then
         warn "this Hyprland has no --verify-config; config only syntax-checked"
     fi
     # The gestures plugin must be packaged for exactly this Hyprland.
-    if [ -f "$conf/hyprland.lua" ] && grep -q hyprgrass "$conf/hyprland.lua"; then
+    if grep -qs hyprgrass "$conf"/*.lua; then
         if [ -f /usr/lib/hyprgrass/libhyprgrass.so ]; then
             hv=$(pacman -Q hyprland | awk '{print $2}'); gv=$(pacman -Q hyprgrass | awk '{print $2}')
             ok "hyprgrass $gv for hyprland $hv"
@@ -154,7 +154,7 @@ if command -v Hyprland >/dev/null 2>&1; then
             err "the config uses hyprgrass but /usr/lib/hyprgrass/libhyprgrass.so is not installed"
         fi
     fi
-    if [ -f "$conf/hyprland.lua" ] && grep -q "plugin.overview" "$conf/hyprland.lua"; then
+    if grep -qs "plugin.overview" "$conf"/*.lua; then
         if [ -f /usr/lib/hyprspace/Hyprspace.so ]; then
             ok "hyprspace $(pacman -Q hyprspace | awk '{print $2}') for hyprland $(pacman -Q hyprland | awk '{print $2}')"
             ldd /usr/lib/hyprspace/Hyprspace.so | grep -q 'not found' &&
@@ -163,10 +163,30 @@ if command -v Hyprland >/dev/null 2>&1; then
             err "the config uses Hyprspace (hl.plugin.overview) but /usr/lib/hyprspace/Hyprspace.so is not installed"
         fi
     fi
-    # Commands the session starts or binds.
-    for c in waybar hypridle hyprpm hyprctl kitty fuzzel nwg-drawer swaybg zenity playerctl curl swaync swaync-client pavucontrol systemsettings dolphin swayosd-server swayosd-client bluetui wiremix nmtui linuxkeyboard brightnessctl wpctl kcmshell6 nwg-bar pkill notify-send jq monitor-sensor stdbuf flock awk; do
-        grep -rqw "$c" "$conf" "$home/.config/waybar" /usr/local/bin 2>/dev/null && need_cmd "$c" "the Hyprland session"
+    # Commands the session starts or binds (Omarchy's own come with omarchy).
+    for c in hyprctl hyprpm uwsm walker quickshell kitty xdg-terminal-exec linuxkeyboard brightnessctl notify-send jq monitor-sensor stdbuf flock awk omarchy-menu omarchy-shell omarchy-launch-terminal; do
+        grep -rqw "$c" "$conf" /usr/local/bin /usr/share/wayland-sessions 2>/dev/null && need_cmd "$c" "the Omarchy session"
     done
+    # Omarchy: its repository, the session entry and the tablet's additions.
+    if pacman -Q omarchy >/dev/null 2>&1; then
+        ok "omarchy $(pacman -Q omarchy | awk '{print $2}')"
+        grep -q '^\[omarchy\]' /etc/pacman.conf || err "omarchy installed but no [omarchy] repository in pacman.conf (no updates)"
+        pacman-key --list-keys pkgs@omarchy.org >/dev/null 2>&1 || err "Omarchy's signing keys are not in the pacman keyring"
+        grep -q '^NoExtract.*etc/mkinitcpio.conf.d' /etc/pacman.conf || err "pacman.conf lets omarchy-settings' initramfs drop-ins in"
+        ls /etc/mkinitcpio.conf.d/*omarchy* >/dev/null 2>&1 && err "Omarchy's x86 initramfs drop-ins were extracted"
+        [ -f /usr/share/wayland-sessions/omarchy.desktop ] && ok "Omarchy session entry" || err "no Omarchy session in the login screen"
+        grep -q '^require("hypr.tablet")' "$conf/hyprland.lua" 2>/dev/null && [ -f "$conf/tablet.lua" ] &&
+            ok "tablet.lua loaded by hyprland.lua" || err "$conf/hyprland.lua does not load the tablet's tablet.lua"
+        grep -q 'output = "DSI-1"' "$conf/monitors.lua" 2>/dev/null || err "$conf/monitors.lua has no TB321FU panel lines"
+        grep -q '^kitty.desktop' "$home/.config/xdg-terminals.list" 2>/dev/null || warn "no default terminal for xdg-terminal-exec"
+        if command -v luac >/dev/null 2>&1; then
+            for f in "$conf"/*.lua; do luac -p "$f" || err "$f has a Lua syntax error"; done
+        fi
+    fi
+    if pacman -Q ufw >/dev/null 2>&1; then
+        systemctl is-enabled ufw.service >/dev/null 2>&1 && ok "ufw.service enabled" || err "ufw installed but ufw.service not enabled"
+        systemctl is-enabled tb321fu-firewall-setup.service >/dev/null 2>&1 || err "tb321fu-firewall-setup.service not enabled (no firewall rules)"
+    fi
 fi
 
 # Sound: the TB321FU UCM profile (from Armada) and every file it includes.

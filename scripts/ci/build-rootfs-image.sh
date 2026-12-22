@@ -26,6 +26,8 @@
 #   REMOVE_PACKAGES     default: linux-aarch64 linux-aarch64-headers
 #   ENABLE_SERVICES     systemd units to enable
 #   OVERLAY_DIR         optional directory copied over the rootfs at the end
+#   OMARCHY_KEYRING_DIR default: scripts/ci/omarchy (Omarchy's signing keys;
+#                       empty leaves the [omarchy] repository out)
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -58,6 +60,7 @@ REMOVE_PACKAGES=${REMOVE_PACKAGES:-linux-aarch64 linux-aarch64-headers}
 PACKAGE_LIST=${PACKAGE_LIST:-linux-tb321fu firmware-tb321fu linuxkeyboard sudo networkmanager openssh}
 ENABLE_SERVICES=${ENABLE_SERVICES:-NetworkManager sshd}
 OVERLAY_DIR=${OVERLAY_DIR:-}
+OMARCHY_KEYRING_DIR=${OMARCHY_KEYRING_DIR-$SCRIPT_DIR/omarchy}
 
 mkdir -p "$OUTPUT_DIR"
 work_dir=$(mktemp -d "$OUTPUT_DIR/.rootfs-build.XXXXXX")
@@ -89,6 +92,9 @@ alarm_mount "$rootfs_dir"
 mkdir -p "$rootfs_dir/var/cache/tb321fu-repo"
 mount --bind "$LOCAL_REPO_DIR" "$rootfs_dir/var/cache/tb321fu-repo"
 alarm_init_pacman "$rootfs_dir"
+if [ -n "${OMARCHY_KEYRING_DIR:-}" ]; then
+  install -m644 "$OMARCHY_KEYRING_DIR/omarchy.gpg" "$OMARCHY_KEYRING_DIR/omarchy-trusted" "$rootfs_dir/root/"
+fi
 
 cat > "$rootfs_dir/root/provision.sh" <<'PROVISION'
 #!/usr/bin/env bash
@@ -98,6 +104,21 @@ set -euo pipefail
 if ! grep -q '^\[tb321fu\]' /etc/pacman.conf; then
   sed -i '0,/^\[core\]/s//[tb321fu]\nSigLevel = Optional TrustAll\nServer = file:\/\/\/var\/cache\/tb321fu-repo\n\n[core]/' /etc/pacman.conf
 fi
+# Omarchy's aarch64 repository (https://omarchy.org), after the ALARM ones so
+# hyprland stays ALARM's (hyprgrass and Hyprspace are built for it). Its
+# signing keys (scripts/ci/omarchy, the omarchy-keyring package's) are trusted
+# here; omarchy-keyring then keeps them current. omarchy-settings' initramfs
+# and Limine drop-ins are for x86 installs, and sway (the greetd greeter
+# Omarchy pulls in) is no session of its own: none of them are extracted.
+if [ -f /root/omarchy.gpg ] && ! grep -q '^\[omarchy\]' /etc/pacman.conf; then
+  printf '\n[omarchy]\nServer = https://pkgs.omarchy.org/stable/$arch\n' >> /etc/pacman.conf
+  sed -i '0,/^\[options\]/s//[options]\nNoExtract = etc\/mkinitcpio.conf.d\/* etc\/initcpio\/* etc\/limine-entry-tool.d\/* usr\/share\/wayland-sessions\/sway.desktop/' /etc/pacman.conf
+  pacman-key --add /root/omarchy.gpg
+  while IFS=: read -r fpr _; do
+    [ -n "$fpr" ] && pacman-key --lsign-key "$fpr"
+  done < /root/omarchy-trusted
+fi
+rm -f /root/omarchy.gpg /root/omarchy-trusted
 pacman -Sy --noconfirm
 
 # The stock ALARM kernel is replaced by linux-tb321fu.
@@ -123,6 +144,7 @@ if [ "${#missing[@]}" -gt 0 ]; then
   echo "WARNING: not in the repositories, skipped: ${missing[*]}" | tee /root/MISSING-PACKAGES.txt
 fi
 pacman -S --noconfirm --needed "${want[@]}"
+pacman -Q omarchy-keyring >/dev/null 2>&1 && pacman-key --populate omarchy
 
 # The initramfs built during the install was autodetected against the build
 # host. Build a generic one; the first kernel update on the tablet autodetects.
@@ -228,11 +250,16 @@ alarm_run "$rootfs_dir" \
 if [ -n "$OVERLAY_DIR" ]; then
   ci_log "applying overlay $OVERLAY_DIR"
   rsync -aH --no-owner --no-group "$OVERLAY_DIR"/ "$rootfs_dir"/
-  # The user already exists, so give them the overlay's /etc/skel files too.
-  if [ -d "$OVERLAY_DIR/etc/skel" ]; then
+  # Omarchy's Hyprland config in /etc/skel gets the tablet's additions.
+  if [ -x "$rootfs_dir/usr/local/bin/tb321fu-omarchy-skel" ]; then
+    alarm_run "$rootfs_dir" /usr/local/bin/tb321fu-omarchy-skel
+  fi
+  # The user was made from ALARM's account before the packages and the
+  # overlay filled /etc/skel (Omarchy's config included): give them all of it.
+  if [ -d "$rootfs_dir/etc/skel" ]; then
     ids=$(awk -F: -v u="$DEFAULT_USER_NAME" '$1 == u { print $3 ":" $4 }' "$rootfs_dir/etc/passwd")
     [ -n "$ids" ] || ci_die "user $DEFAULT_USER_NAME not in the rootfs"
-    rsync -aH --chown="$ids" "$OVERLAY_DIR/etc/skel"/ "$rootfs_dir/home/$DEFAULT_USER_NAME"/
+    rsync -aH --chown="$ids" "$rootfs_dir/etc/skel"/ "$rootfs_dir/home/$DEFAULT_USER_NAME"/
   fi
   # Landscape SDDM greeter: KWin's own output config for the sddm user.
   if [ -f "$rootfs_dir/usr/share/tb321fu/kwinoutputconfig-greeter.json" ]; then

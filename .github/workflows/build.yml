@@ -43,25 +43,37 @@ env:
   REPO_TAG: tb321fu-repo
   ARMADA_REPO: enij90/armada-tb321fu
   # Desktop and device packages for the image; ones the repositories do not
-  # have for aarch64 are listed in MISSING-PACKAGES.txt and skipped.
+  # have for aarch64 are listed in MISSING-PACKAGES.txt and skipped. The
+  # Hyprland session is Omarchy's (its [omarchy] repository); Plasma stays.
   IMAGE_PACKAGES: >-
     linux-tb321fu firmware-tb321fu linuxkeyboard hyprgrass hyprspace libssc hexagonrpc
-    nwg-bar
     linux-firmware-qcom linux-firmware-atheros
     base-devel git cmake meson cpio
     sudo networkmanager openssh nano vim less man-db bash-completion
     dosfstools e2fsprogs btrfs-progs gptfdisk usbutils pciutils
     mesa vulkan-freedreno vulkan-tools mesa-utils
-    pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
-    bluez bluez-utils bluetui power-profiles-daemon iio-sensor-proxy
-    hyprland hyprpm xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle hyprpaper
-    waybar kitty fuzzel nwg-drawer swaync swayosd pavucontrol papirus-icon-theme swaybg zenity playerctl plasma-workspace-wallpapers libnotify jq lua wl-clipboard grim slurp brightnessctl wiremix btop
+    pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber alsa-ucm-conf alsa-utils
+    bluez bluez-utils bluez-tools iio-sensor-proxy
+    hyprland hyprpm xdg-desktop-portal-hyprland hyprpolkitagent hyprlock hypridle
+    kitty pavucontrol papirus-icon-theme playerctl plasma-workspace-wallpapers libnotify jq lua wl-clipboard grim slurp brightnessctl btop
+    omarchy omarchy-settings omarchy-keyring walker quickshell uwsm xdg-terminal-exec qt6-imageformats
+    omarchy-power-profiles-daemon omarchy-hyprland-titlebars omarchy-screensaver omasnap kernel-modules-hook
+    hyprland-preview-share-picker hyprpicker hyprsunset qtengine ttfx
+    rtkit pamixer wtype socat imagemagick ghostscript fzf fd bat eza zoxide starship tmux unzip xorg-xrandr
+    gst-plugin-pipewire nss-mdns wireless-regdb zram-generator fastfetch tldr plocate ffmpegthumbnailer
+    gvfs-mtp gvfs-smb gvfs-nfs gnome-themes-extra expac inxi whois inetutils exfatprogs libyaml
+    tesseract tesseract-data-eng
+    folio omaview plain omacalc papers omawrite hype owe omarchy-themes-loops aether localsend
+    cups cups-filters cups-pk-helper system-config-printer gnome-disk-utility
+    neovim omarchy-nvim lazygit tree-sitter-cli lua51 luarocks ufw
+    fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chewing fcitx5-chinese-addons fcitx5-hangul fcitx5-mozc fcitx5-table-extra
     plasma-desktop plasma-nm plasma-pa bluedevil konsole dolphin kscreen systemsettings
     discover flatpak packagekit-qt6
     sddm qt6-virtualkeyboard plasma-keyboard
-    xournalpp firefox
-    noto-fonts noto-fonts-emoji ttf-dejavu ttf-jetbrains-mono-nerd
-  IMAGE_SERVICES: NetworkManager sshd bluetooth sddm power-profiles-daemon
+    xournalpp firefox brave-origin-bin
+    noto-fonts noto-fonts-emoji noto-fonts-cjk-vf ttf-dejavu ttf-jetbrains-mono-nerd-basic maplemono-nf-cn-basic
+    woff2-font-awesome terminus-font
+  IMAGE_SERVICES: NetworkManager sshd bluetooth sddm power-profiles-daemon ufw cups.socket
   # Inputs reach the scripts as environment variables, never pasted into shell code.
   IN_PACKAGES: ${{ inputs.packages }}
   IN_RELEASE_TAG: ${{ inputs.release_tag }}

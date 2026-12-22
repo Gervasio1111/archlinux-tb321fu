@@ -2,18 +2,18 @@
 # Hyprland screen rotation from the accelerometer (iio-sensor-proxy, SSC).
 # Plasma rotates on its own: KWin reads iio-sensor-proxy (System Settings >
 # Display, "Automatic" orientation).
-#   tb321fu-autorotate [run]       follow the accelerometer (Hyprland autostart)
-#   tb321fu-autorotate toggle|on|off
-#   tb321fu-autorotate status      JSON for a waybar module; enabled: true/false (swaync)
-# Turning it off keeps the current rotation (SUPER+R rotates by hand).
+#   tb321fu-autorotate [run]       follow the accelerometer (Omarchy autostart,
+#                                  from ~/.config/hypr/tablet.lua)
+#   tb321fu-autorotate toggle|on|off|enabled
+# Turning it off keeps the current rotation.
 set -u
 state=${XDG_CONFIG_HOME:-$HOME/.config}/tb321fu/autorotate
 enabled() { [ "$(cat "$state" 2>/dev/null)" != off ]; }
-set_state() { mkdir -p "${state%/*}"; echo "$1" > "$state"; pkill -RTMIN+8 waybar 2>/dev/null; }
+set_state() { mkdir -p "${state%/*}"; echo "$1" > "$state"; }
 
 # iio-sensor-proxy orientation -> Hyprland transform (as KWin maps it:
 # left-up = 90, right-up = 270). The panel is portrait, so "right-up" is the
-# usual landscape (transform 3, the default in hyprland.lua).
+# usual landscape (transform 3, the default in monitors.lua).
 transform_of() {
     case $1 in
         normal) echo 0 ;; left-up) echo 1 ;; bottom-up) echo 2 ;; right-up) echo 3 ;;
@@ -24,16 +24,9 @@ transform_of() {
 case ${1:-run} in
     toggle) if enabled; then set_state off; else set_state on; fi; exit 0 ;;
     on|off) set_state "$1"; exit 0 ;;
-    status)
-        if enabled; then
-            echo '{"text":"󰑵","tooltip":"Auto-rotate on (tap to lock the rotation)","class":"on"}'
-        else
-            echo '{"text":"󰑸","tooltip":"Rotation locked (tap for auto-rotate)","class":"off"}'
-        fi
-        exit 0 ;;
     enabled) if enabled; then echo true; else echo false; fi; exit 0 ;;
     run) ;;
-    *) echo "usage: ${0##*/} [run|toggle|on|off|status|enabled]" >&2; exit 2 ;;
+    *) echo "usage: ${0##*/} [run|toggle|on|off|enabled]" >&2; exit 2 ;;
 esac
 
 [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || { echo "${0##*/}: not in Hyprland" >&2; exit 0; }

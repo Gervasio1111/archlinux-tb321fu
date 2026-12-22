@@ -7,8 +7,9 @@ and uses its kernel patch series, with tablet-specific work on top.
 
 Two desktops ship side by side, chosen at the login screen:
 
-- **Hyprland** with touch gestures (hyprgrass), a touch-friendly bar and
-  app drawer, and an Omarchy-inspired look;
+- **[Omarchy](https://omarchy.org)** (Hyprland) from its aarch64
+  repository, with its themes, shell and apps, plus touch gestures
+  (hyprgrass, Hyprspace), auto-rotation and the tablet's panel settings;
 - **KDE Plasma** with Discover and Flathub, Bluetooth, sound and an
   on-screen keyboard.
 
@@ -16,16 +17,18 @@ Two desktops ship side by side, chosen at the login screen:
 
 | Area | Status |
 |---|---|
-| Display | BOE and CSOT panels; the BOE panel at 120 Hz by default (pen), GRUB entries for the other panel and for 165 Hz (no pen) |
+| Display | BOE and CSOT panels; the BOE panel at 120 Hz by default (pen), GRUB entries for the other panel and for 165 Hz (no pen); variable refresh down to 60 Hz (`panel_novatek_nt36523.kirby_boe_vrr_min`, 0 turns it off) |
 | Touch | 10-point touch; follows screen rotation in both desktops |
 | Pen (Lenovo Tab Pen Plus) | Position, pressure, tilt, hover in the default 120 Hz class; press and hold for a right click; palm rejection. Not in the 165 Hz entry (see Known issues) |
 | Pen right click | Hold the tip still for 0.6 s (`tb321fu-pen-longpress`, settings in `/etc/tb321fu/pen.conf`); the pen's button too, when it reaches the tablet |
-| On-screen keyboard | [LinuxKeyboard](linuxkeyboard/) (Rust + GTK4) in Hyprland; plasma-keyboard in Plasma, on the login and lock screens |
-| Auto-rotation | Accelerometer through the Qualcomm sensor hub (SSC): KWin rotates on its own, Hyprland through `tb321fu-autorotate`; the login screen starts in landscape |
+| On-screen keyboard | [LinuxKeyboard](linuxkeyboard/) (Rust + GTK4) in Omarchy (swipe up from the bottom edge); plasma-keyboard in Plasma, on the login and lock screens |
+| Touch gestures (Omarchy) | 3 fingers: left/right change workspace, up shows the overview, down opens the Omarchy menu; 4 fingers: up fullscreen, down closes; swipe down from the top edge for apps |
+| Auto-rotation | Accelerometer through the Qualcomm sensor hub (SSC): KWin rotates on its own, Omarchy through `tb321fu-autorotate`; the login screen starts in landscape |
 | Auto-brightness | Ambient light sensor through the SSC, `tb321fu-autobrightness` (pauses for 10 minutes after a manual change) |
 | Sensors | Accelerometer, light, proximity and compass via hexagonrpcd, libssc and iio-sensor-proxy |
 | Sound | Speakers and microphones with ArmadaOS's UCM and WirePlumber files |
 | Wi-Fi, Bluetooth | Yes |
+| Firewall | ufw: incoming blocked except LocalSend and SSH from private networks (set on first boot; left off if ufw cannot start) |
 | USB-C | Device and host mode |
 | Boot | A/B slots with boot confirmation; GRUB on the FAT at the start of `super` |
 | Updates | `pacman -Syu` from this repository's `tb321fu-repo` release |
@@ -41,18 +44,24 @@ Two desktops ship side by side, chosen at the login screen:
   still for a right click instead.
 - Unloading the touch driver (`modprobe -r nt36523_ts`) crashes it; reboot
   instead.
+- With variable refresh down to 40 Hz (ArmadaOS's floor) a fullscreen video
+  froze the screen and reset the touch controller; the floor is now 60 Hz,
+  still being tested. Add `panel_novatek_nt36523.kirby_boe_vrr_min=0` to
+  `KARGS` in `/etc/tb321fu/boot.conf` to turn variable refresh off.
+- In Omarchy the on-screen keyboard does not yet open by itself in text
+  fields (fcitx5 holds the input method); use the bottom-edge swipe.
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `pkgbuilds/linux-tb321fu` | Kernel 7.2.6 with ArmadaOS's patches and DTS, this repository's `09xx` patches (panel class, pen), and `tb321fu-boot-sync` (writes GRUB and the kernel to `super`) |
+| `pkgbuilds/linux-tb321fu` | Kernel 7.2.6 with ArmadaOS's patches and DTS, this repository's `09xx` patches (panel class, pen, VRR floor), and `tb321fu-boot-sync` (writes GRUB and the kernel to `super`) |
 | `pkgbuilds/firmware-tb321fu` | The tablet's proprietary firmware (downloaded at build time, fixed SHA-256) |
 | `pkgbuilds/hexagonrpc`, `pkgbuilds/libssc` | Sensor hub support |
-| `pkgbuilds/hyprgrass` | Touch gestures plugin, built for the exact Hyprland in the image |
+| `pkgbuilds/hyprgrass`, `pkgbuilds/hyprspace` | Touch gestures and workspace overview plugins, built for the exact Hyprland in the image |
 | `pkgbuilds/linuxkeyboard`, `linuxkeyboard/` | The on-screen keyboard |
-| `rootfs-overlay/` | Files copied over the system: Hyprland, Plasma and SDDM config, udev rules, `tb321fu-*` services and tools |
-| `scripts/ci/` | Build scripts: packages, `userdata`, `super.img`, image checks |
+| `rootfs-overlay/` | Files copied over the system: the Omarchy tablet additions (`tablet.lua`, `tb321fu-omarchy-skel`), Plasma and SDDM config, udev rules, `tb321fu-*` services and tools |
+| `scripts/ci/` | Build scripts: packages, `userdata`, `super.img`, image checks; `scripts/ci/omarchy/` holds Omarchy's public package-signing keys |
 | `scripts/check.sh` | Local checks run before every push |
 | `.github/workflows/build.yml` | The GitHub Actions workflow |
 
@@ -70,7 +79,7 @@ Two desktops ship side by side, chosen at the login screen:
 3. The workflow runs on a GitHub ARM64 runner (`ubuntu-24.04-arm`):
    - it builds the packages in a clean Arch Linux ARM chroot and publishes
      them in the **`tb321fu-repo`** release (a pacman repository);
-   - it assembles `userdata` (Arch, both desktops and the tablet packages)
+   - it assembles `userdata` (Arch, Omarchy, Plasma and the tablet packages)
      and `super.img` (GRUB and the kernel), and checks the result;
    - it publishes everything in a **`tb321fu-<n>`** release with flashing
      instructions.
@@ -109,6 +118,14 @@ Back up the `boot_a` and `super` partitions before replacing another system.
 
 Highlights, newest first. The full history is in the git log.
 
+- **Omarchy:** replaces this repository's own Hyprland session (bar, drawer,
+  control centre). Installed from Omarchy's aarch64 repository with its
+  apps, themes, printing, fcitx5 and ufw; the tablet adds gestures,
+  auto-rotation, auto-brightness, panel settings, kitty and Brave Origin as
+  defaults.
+- **Display:** variable refresh floor at 60 Hz on the BOE panel (40 Hz froze
+  the screen in fullscreen video).
+- **Default user:** `user` / `user` instead of `alarm`.
 - **Pen right click:** press and hold for a right click; the pen's
   Bluetooth button is mapped to a right click when it arrives.
 - **Pen:** libinput ignored the pen because the driver gave its axes no
@@ -143,4 +160,7 @@ Highlights, newest first. The full history is in the git log.
   patches, device tree, UEFI loader, firmware, sound and sensor setup.
 - [linux-lapis](https://github.com/Lenovo-Yoga-Tab-Plus/linux-lapis): notes
   on the Lenovo pen protocol.
-- [Arch Linux ARM](https://archlinuxarm.org/), Hyprland, hyprgrass, KDE.
+- [Omarchy](https://github.com/basecamp/omarchy) (MIT) and its package
+  repository.
+- [Arch Linux ARM](https://archlinuxarm.org/), Hyprland, hyprgrass,
+  Hyprspace, KDE.

@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy-settings
+
+[Action]
+Description = Adding the TB321FU lines to Omarchy's Hyprland config in /etc/skel...
+When = PostTransaction
+Exec = /usr/local/bin/tb321fu-omarchy-skel

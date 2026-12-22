@@ -1,0 +1,20 @@
+#!/bin/sh
+# First boot: Omarchy's firewall (ufw) rules for the tablet. Incoming denied
+# except LocalSend (53317) and SSH from private networks; outgoing allowed.
+# If ufw cannot load them (a kernel without its netfilter matches), it is
+# left off rather than half-loaded.
+set -u
+command -v ufw >/dev/null || exit 0
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 53317/udp comment 'LocalSend'
+ufw allow 53317/tcp comment 'LocalSend'
+for net in 192.168.0.0/16 10.0.0.0/8; do
+    ufw allow from "$net" to any port 22 proto tcp comment 'SSH, local network'
+done
+if ! ufw --force enable; then
+    echo "ufw did not start: firewall left off" >&2
+    ufw --force disable
+fi
+mkdir -p /var/lib/tb321fu
+touch /var/lib/tb321fu/firewall-configured

@@ -1,0 +1,34 @@
+#!/bin/bash
+# Adds the TB321FU lines to Omarchy's Hyprland config in /etc/skel (from
+# omarchy-settings), so new users get them: the panel turned to landscape with
+# touch and pen following it, the pen's software cursor, the Portuguese
+# keyboard, and require("hypr.tablet") (gestures, rotation, autostart).
+# Run by the image build and by a pacman hook after omarchy-settings changes.
+#   tb321fu-omarchy-skel [DIR]   default DIR: /etc/skel/.config/hypr
+set -eu
+dir=${1:-/etc/skel/.config/hypr}
+mark="-- TB321FU (tb321fu-omarchy-skel)"
+
+if [ -f "$dir/monitors.lua" ] && ! grep -qF -e "$mark" "$dir/monitors.lua"; then
+    cat >> "$dir/monitors.lua" <<'LUA'
+
+-- TB321FU (tb321fu-omarchy-skel): the panel is portrait; turn it to landscape
+-- and make touch and pen follow it (tablet.lua keeps them in step when it
+-- rotates). The hardware cursor does not show on this panel: software cursor.
+hl.monitor({ output = "DSI-1", mode = "highrr", position = "auto", scale = 1.6, transform = 3 })
+hl.config({ input = {
+  kb_layout = "pt",
+  touchdevice = { transform = 3, output = "DSI-1" },
+  tablet = { transform = 3, output = "DSI-1", relative_input = false },
+} })
+hl.config({ cursor = { no_hardware_cursors = 1 } })
+LUA
+fi
+
+if [ -f "$dir/hyprland.lua" ] && ! grep -q '^require("hypr.tablet")' "$dir/hyprland.lua"; then
+    if grep -q '^require("hypr.autostart")' "$dir/hyprland.lua"; then
+        sed -i 's/^require("hypr.autostart")$/&\nrequire("hypr.tablet")/' "$dir/hyprland.lua"
+    else
+        printf '\n%s\nrequire("hypr.tablet")\n' "$mark" >> "$dir/hyprland.lua"
+    fi
+fi

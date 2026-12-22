@@ -1,0 +1,12 @@
+[Unit]
+Description=TB321FU firewall rules (first boot)
+ConditionPathExists=!/var/lib/tb321fu/firewall-configured
+After=ufw.service
+Before=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/tb321fu/firewall-setup
+
+[Install]
+WantedBy=multi-user.target
