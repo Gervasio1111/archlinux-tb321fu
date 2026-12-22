@@ -143,6 +143,8 @@ done
 if [ "${#missing[@]}" -gt 0 ]; then
   echo "WARNING: not in the repositories, skipped: ${missing[*]}" | tee /root/MISSING-PACKAGES.txt
 fi
+# omarchy-settings' install script locks under /run/lock, which a chroot lacks.
+mkdir -p -m 0755 /run/lock
 pacman -S --noconfirm --needed "${want[@]}"
 pacman -Q omarchy-keyring >/dev/null 2>&1 && pacman-key --populate omarchy
 

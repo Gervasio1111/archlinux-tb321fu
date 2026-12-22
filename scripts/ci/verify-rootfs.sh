@@ -39,10 +39,11 @@ else
         warn "no $kcfg (linux-tb321fu-headers missing?): Landlock not checked"
     fi
     # ufw's before*.rules need these netfilter modules, or ufw-init fails half-way.
+    # Names as iptables asks for them: some are aliases (ip6t_hl is xt_hl).
     if command -v ufw >/dev/null 2>&1; then
         miss=""
         for m in xt_limit xt_hl xt_recent xt_pkttype xt_state ip6t_rt ip6t_hl ipt_REJECT ip6t_REJECT; do
-            grep -q "/$m\.ko" "/usr/lib/modules/$kver/modules.dep" || miss="$miss $m"
+            modprobe -n -q -S "$kver" "$m" 2>/dev/null || miss="$miss $m"
         done
         [ -z "$miss" ] && ok "kernel has the netfilter modules ufw needs" \
             || err "ufw installed but the kernel lacks:$miss"
