@@ -21,7 +21,7 @@ Two desktops ship side by side, chosen at the login screen:
 | Touch | 10-point touch; follows screen rotation in both desktops |
 | Pen (Lenovo Tab Pen Plus) | Position, pressure, tilt, hover in the default 120 Hz class; press and hold for a right click; palm rejection. Not in the 165 Hz entry (see Known issues) |
 | Pen right click | Hold the tip still for 0.6 s (`tb321fu-pen-longpress`, settings in `/etc/tb321fu/pen.conf`); the pen's button too, when it reaches the tablet |
-| On-screen keyboard | [LinuxKeyboard](linuxkeyboard/) (Rust + GTK4) in Omarchy (swipe up from the bottom edge); plasma-keyboard in Plasma, on the login and lock screens |
+| On-screen keyboard | [LinuxKeyboard](linuxkeyboard/) (Rust + GTK4) in Omarchy, shown on text fields or by swiping up from the bottom edge; plasma-keyboard in Plasma, on the login and lock screens. fcitx5 is left out: it would take the input method the keyboards need |
 | Touch gestures (Omarchy) | 3 fingers: left/right change workspace, up shows the overview, down opens the Omarchy menu; 4 fingers: up fullscreen, down closes; swipe down from the top edge for apps |
 | Auto-rotation | Accelerometer through the Qualcomm sensor hub (SSC): KWin rotates on its own, Omarchy through `tb321fu-autorotate`; the login screen starts in landscape |
 | Auto-brightness | Ambient light sensor through the SSC, `tb321fu-autobrightness` (pauses for 10 minutes after a manual change) |
@@ -48,8 +48,8 @@ Two desktops ship side by side, chosen at the login screen:
   froze the screen and reset the touch controller; the floor is now 60 Hz,
   still being tested. Add `panel_novatek_nt36523.kirby_boe_vrr_min=0` to
   `KARGS` in `/etc/tb321fu/boot.conf` to turn variable refresh off.
-- In Omarchy the on-screen keyboard does not yet open by itself in text
-  fields (fcitx5 holds the input method); use the bottom-edge swipe.
+- In Omarchy a pen tap is sent when the tip lifts (the press-and-hold right
+  click needs to tell them apart), and is sometimes missed; being looked into.
 
 ## Repository layout
 
@@ -120,9 +120,10 @@ Highlights, newest first. The full history is in the git log.
 
 - **Omarchy:** replaces this repository's own Hyprland session (bar, drawer,
   control centre). Installed from Omarchy's aarch64 repository with its
-  apps, themes, printing, fcitx5 and ufw; the tablet adds gestures,
-  auto-rotation, auto-brightness, panel settings, kitty and Brave Origin as
-  defaults.
+  apps, themes, printing and ufw; the tablet adds gestures, the on-screen
+  keyboard, auto-rotation, auto-brightness, panel settings, kitty and Brave
+  Origin as defaults. Omarchy's web app launchers are removed after its first
+  login, and the login screen offers only Omarchy and Plasma.
 - **Display:** variable refresh floor at 60 Hz on the BOE panel (40 Hz froze
   the screen in fullscreen video).
 - **Default user:** `user` / `user` instead of `alarm`.

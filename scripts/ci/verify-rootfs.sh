@@ -188,6 +188,13 @@ if command -v Hyprland >/dev/null 2>&1; then
             ok "tablet.lua loaded by hyprland.lua" || err "$conf/hyprland.lua does not load the tablet's tablet.lua"
         grep -q 'output = "DSI-1"' "$conf/monitors.lua" 2>/dev/null || err "$conf/monitors.lua has no TB321FU panel lines"
         grep -q '^kitty.desktop' "$home/.config/xdg-terminals.list" 2>/dev/null || warn "no default terminal for xdg-terminal-exec"
+        # Without fcitx5, Omarchy's QT_IM_MODULE=fcitx leaves Qt apps with no
+        # input method: the on-screen keyboards never open by themselves.
+        if [ -f /usr/lib/environment.d/10-omarchy-fcitx.conf ] && ! command -v fcitx5 >/dev/null; then
+            [ -f /etc/environment.d/10-omarchy-fcitx.conf ] && ! grep -q '^QT_IM_MODULE=' /etc/environment.d/10-omarchy-fcitx.conf &&
+                ok "fcitx variables cleared (no fcitx5)" || err "QT_IM_MODULE=fcitx with no fcitx5 installed"
+        fi
+        grep -q 'exec_cmd("linuxkeyboard")' "$conf/tablet.lua" 2>/dev/null || warn "the Omarchy session does not start linuxkeyboard"
         if command -v luac >/dev/null 2>&1; then
             for f in "$conf"/*.lua; do luac -p "$f" || err "$f has a Lua syntax error"; done
         fi

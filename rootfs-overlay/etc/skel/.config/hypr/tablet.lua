@@ -36,6 +36,9 @@ hl.on("hyprland.start", function()
   -- Loads hyprgrass and Hyprspace, then reloads this config so the gestures
   -- below are bound once hl.plugin.* exist.
   hl.exec_cmd("tb321fu-hyprgrass-autostart")
+  -- On-screen keyboard: starts hidden and shows on text fields (it takes the
+  -- input method; fcitx5 is not installed).
+  hl.exec_cmd("linuxkeyboard")
   hl.exec_cmd("tb321fu-autorotate")       -- screen follows the accelerometer
   hl.exec_cmd("tb321fu-autobrightness")   -- brightness from the light sensor
   hl.exec_cmd("tb321fu-omarchy-apps")     -- drops Omarchy's web app launchers once

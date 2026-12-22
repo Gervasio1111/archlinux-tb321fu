@@ -66,7 +66,6 @@ env:
     folio omaview plain omacalc papers omawrite hype owe omarchy-themes-loops aether localsend
     cups cups-filters cups-pk-helper system-config-printer gnome-disk-utility
     neovim omarchy-nvim lazygit tree-sitter-cli lua51 luarocks ufw
-    fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chewing fcitx5-chinese-addons fcitx5-hangul fcitx5-mozc fcitx5-table-extra
     plasma-desktop plasma-nm plasma-pa bluedevil konsole dolphin kscreen systemsettings
     discover flatpak packagekit-qt6
     sddm qt6-virtualkeyboard plasma-keyboard
