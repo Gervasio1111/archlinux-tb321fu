@@ -176,6 +176,14 @@ if command -v Hyprland >/dev/null 2>&1; then
         grep -q '^NoExtract.*etc/mkinitcpio.conf.d' /etc/pacman.conf || err "pacman.conf lets omarchy-settings' initramfs drop-ins in"
         ls /etc/mkinitcpio.conf.d/*omarchy* >/dev/null 2>&1 && err "Omarchy's x86 initramfs drop-ins were extracted"
         [ -f /usr/share/wayland-sessions/omarchy.desktop ] && ok "Omarchy session entry" || err "no Omarchy session in the login screen"
+        # The login screen lists only the links in SDDM's SessionDir.
+        sd=$(sed -n 's/^SessionDir=//p' /etc/sddm.conf.d/*.conf 2>/dev/null | tail -1)
+        if [ -n "$sd" ]; then
+            for f in plasma.desktop omarchy.desktop; do
+                [ -f "$sd/$f" ] || err "login screen session $sd/$f missing or a broken link"
+            done
+            ls "$sd" | grep -qE '^(hyprland|hyprland-uwsm|sway)\.desktop$' && err "$sd still offers Hyprland or Sway"
+        fi
         grep -q '^require("hypr.tablet")' "$conf/hyprland.lua" 2>/dev/null && [ -f "$conf/tablet.lua" ] &&
             ok "tablet.lua loaded by hyprland.lua" || err "$conf/hyprland.lua does not load the tablet's tablet.lua"
         grep -q 'output = "DSI-1"' "$conf/monitors.lua" 2>/dev/null || err "$conf/monitors.lua has no TB321FU panel lines"

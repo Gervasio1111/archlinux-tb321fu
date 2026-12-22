@@ -1,0 +1,40 @@
+#!/bin/bash
+# Removes, once per user, the launchers Omarchy's first login adds that do not
+# suit this tablet: its web apps (Google, Basecamp, HEY, ChatGPT, DeepSeek,
+# Discord, Bilibili, Amap, ...) and launchers for programs not installed
+# (foot, Herdr). Web apps made later with omarchy-webapp-install stay.
+# Started from ~/.config/hypr/tablet.lua; waits for Omarchy's first run, which
+# copies the launchers in.
+#   tb321fu-omarchy-apps [--now]   --now: do not wait for the first run
+set -u
+apps=$HOME/.local/share/applications
+marker=${XDG_STATE_HOME:-$HOME/.local/state}/tb321fu/omarchy-apps-removed
+[ -e "$marker" ] && exit 0
+
+if [ "${1:-}" != --now ]; then
+    # omarchy-provision-first-run marks itself done once every step worked.
+    for _ in $(seq 120); do
+        omarchy-done check first-run-user 2>/dev/null && break
+        sleep 5
+    done
+    omarchy-done check first-run-user 2>/dev/null || exit 0
+fi
+
+src=${OMARCHY_PATH:-/usr/share/omarchy}/applications
+for f in "$src"/*.desktop; do
+    [ -e "$f" ] || continue
+    name=${f##*/}
+    [ -e "$apps/$name" ] || continue
+    exec=$(sed -n 's/^Exec=//p' "$f" | head -1)
+    cmd=${exec%% *}
+    # Launchers whose wrapper is there but not the program.
+    case $name in Herdr.desktop) cmd=herdr ;; esac
+    if [[ $exec == omarchy-launch-webapp* || $exec == omarchy-webapp-handler* ]] ||
+       ! command -v "$cmd" >/dev/null 2>&1; then
+        rm -f "$apps/$name"
+        echo "removed $name"
+    fi
+done
+command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+mkdir -p "${marker%/*}"
+touch "$marker"

@@ -38,6 +38,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("tb321fu-hyprgrass-autostart")
   hl.exec_cmd("tb321fu-autorotate")       -- screen follows the accelerometer
   hl.exec_cmd("tb321fu-autobrightness")   -- brightness from the light sensor
+  hl.exec_cmd("tb321fu-omarchy-apps")     -- drops Omarchy's web app launchers once
 end)
 
 ---------------- Touch gestures (hyprgrass + Hyprspace) ----------------

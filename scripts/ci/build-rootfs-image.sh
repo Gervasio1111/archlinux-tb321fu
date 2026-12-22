@@ -216,6 +216,9 @@ InputMethod=
 GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
 
 [Wayland]
+# Only Plasma and Omarchy (links in the overlay): hyprland.desktop stays for
+# uwsm, which Omarchy's session starts through, but is no choice of its own.
+SessionDir=/usr/local/share/tb321fu/wayland-sessions
 CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1 --inputmethod /usr/bin/plasma-keyboard
 
 [Theme]
