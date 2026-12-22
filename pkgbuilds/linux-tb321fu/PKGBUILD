@@ -7,7 +7,7 @@
 pkgbase=linux-tb321fu
 pkgname=("$pkgbase" "$pkgbase-headers")
 pkgver=7.2.6
-pkgrel=11
+pkgrel=12
 pkgdesc='Linux for the Lenovo Legion Y700 2025 (TB321FU), with the Armada patch series'
 url='https://github.com/enij90/armada-tb321fu'
 arch=(aarch64)
@@ -30,9 +30,11 @@ source=(
   0900-tb321fu-panel-class-parameter.patch
   0901-tb321fu-nt36523-pen-lenovo-enable.patch
   0902-tb321fu-panel-pen-gate.patch
+  0903-tb321fu-panel-boe-vrr-floor.patch
 )
 sha256sums=("$_linux_sha256"
             "$_armada_src_sha256"
+            SKIP
             SKIP
             SKIP
             SKIP
@@ -106,7 +108,7 @@ prepare() {
     "$armada/config/armada-kernel.config.overrides" "$srcdir/config.local" > "$frag"
   ARCH=arm64 bash scripts/kconfig/merge_config.sh .config "$frag"
 
-  # A dependency can silently demote =y to =m or drop it: fail instead.
+  # A dependency can silently demote =y to =m or drop an option: fail instead.
   local req sym bad=0
   while IFS= read -r req; do
     case $req in
@@ -117,10 +119,17 @@ prepare() {
           bad=1
         fi
         ;;
+      CONFIG_*=m)
+        sym=${req%%=*}
+        if ! grep -qxE "$sym=(m|y)" .config; then
+          echo "  $req not kept: $(grep -E "^$sym=" .config || echo 'not set')"
+          bad=1
+        fi
+        ;;
     esac
   done < "$frag"
   rm -f "$frag"
-  (( bad == 0 )) || { error "requested built-in options lost to Kconfig dependencies"; return 1; }
+  (( bad == 0 )) || { error "requested options lost to Kconfig dependencies"; return 1; }
 
   make -s kernelrelease > version
   echo "Prepared $pkgbase version $(<version)"

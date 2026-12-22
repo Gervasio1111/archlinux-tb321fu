@@ -38,6 +38,15 @@ else
     else
         warn "no $kcfg (linux-tb321fu-headers missing?): Landlock not checked"
     fi
+    # ufw's before*.rules need these netfilter modules, or ufw-init fails half-way.
+    if command -v ufw >/dev/null 2>&1; then
+        miss=""
+        for m in xt_limit xt_hl xt_recent xt_pkttype xt_state ip6t_rt ip6t_hl ipt_REJECT ip6t_REJECT; do
+            grep -q "/$m\.ko" "/usr/lib/modules/$kver/modules.dep" || miss="$miss $m"
+        done
+        [ -z "$miss" ] && ok "kernel has the netfilter modules ufw needs" \
+            || err "ufw installed but the kernel lacks:$miss"
+    fi
 fi
 ls /boot/Image* /boot/initramfs-linux.img >/dev/null 2>&1 && warn "leftover generic kernel files in /boot"
 [ -d /usr/lib/firmware/updates/qcom ] || err "firmware-tb321fu not installed (/usr/lib/firmware/updates/qcom)"
