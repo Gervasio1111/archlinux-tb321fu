@@ -3,9 +3,10 @@
 # (NVTCapacitivePen) and re-emits it from a virtual tablet with the same axes.
 # When the tip goes down, the touch is held back until the pen moves more
 # than MOVE_MM (then the stroke starts where the tip landed) or lifts (a tap).
-# If it stays still for HOLD_MS, the pen's barrel button is clicked instead
-# (CLICK; Plasma rebinds it to a right click at the pen) and the rest of that
-# touch is dropped.
+# If it stays still for HOLD_MS, the pen's second barrel button is clicked
+# instead (CLICK: BTN_STYLUS2, which Qt, GTK and Chromium apps take as a right
+# click under Hyprland; Plasma rebinds it to one at the pen) and the rest of
+# that touch is dropped. BTN_STYLUS is a middle click there.
 # The pen's Bluetooth button becomes the same barrel button.
 # Palm rejection: while the pen is in range (and PALM_MS after it leaves),
 # the touchscreen is grabbed, so a resting hand does not touch anything.
@@ -30,7 +31,7 @@ TOUCH_NAME, ABS_MT_SLOT, ABS_MT_TRACKING_ID = "NVTCapacitiveTouchScreen", 0x2F, 
 
 
 def conf():
-    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus", "PALM_MS": 300, "TAP_MS": 150}
+    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus2", "PALM_MS": 300, "TAP_MS": 150}
     try:
         for line in open("/etc/tb321fu/pen.conf"):
             k, _, v = line.partition("=")

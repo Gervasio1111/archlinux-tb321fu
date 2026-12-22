@@ -1,7 +1,9 @@
-# Plasma: tb321fu-pen-longpress turns a press and hold into the pen's barrel
-# button (BTN_STYLUS = 331) on its virtual "TB321FU Pen". KWin gives the pen
+# Plasma: tb321fu-pen-longpress turns a press and hold into the pen's second
+# barrel button (BTN_STYLUS2 = 332, CLICK=stylus2; BTN_STYLUS = 331 with
+# CLICK=stylus) on its virtual "TB321FU Pen". KWin gives the pen
 # its own cursor, so a separate mouse would click at the mouse pointer; this
 # rebind makes KWin move the pointer to the pen and click the right button
 # (BTN_RIGHT = 273) there. Same setting as Drawing Tablet > pen buttons.
 [ButtonRebinds][TabletTool][TB321FU Pen]
 331=MouseButton,273
+332=MouseButton,273
