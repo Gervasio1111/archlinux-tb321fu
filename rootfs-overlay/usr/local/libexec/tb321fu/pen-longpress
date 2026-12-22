@@ -30,7 +30,7 @@ TOUCH_NAME, ABS_MT_SLOT, ABS_MT_TRACKING_ID = "NVTCapacitiveTouchScreen", 0x2F, 
 
 
 def conf():
-    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus", "PALM_MS": 300}
+    c = {"HOLD_MS": 600, "MOVE_MM": 2.0, "CLICK": "stylus", "PALM_MS": 300, "TAP_MS": 150}
     try:
         for line in open("/etc/tb321fu/pen.conf"):
             k, _, v = line.partition("=")
@@ -183,6 +183,22 @@ class Pen:
         os.write(self.out, b"".join(EVENT.pack(0, 0, t, c, v) for t, c, v in events)
                  + EVENT.pack(0, 0, EV_SYN, 0, 0))
 
+    def replay_tap(self):
+        # A quick tap: send the pen's own frames from the tip landing on, with
+        # their real pressure and at the pace the pen sent them; the lift
+        # follows. A made-up tap (one firm frame down, one up), or the real
+        # frames sent 8 ms apart, were dropped by Qt Quick under Hyprland
+        # (Omarchy's dock and menus); KWin took either.
+        frames = self.buf or [(time.monotonic(), [(EV_ABS, ABS_X, self.x0), (EV_ABS, ABS_Y, self.y0),
+                               (EV_ABS, ABS_PRESSURE, max(self.pmax, 1500)), (EV_KEY, BTN_TOUCH, 1)])]
+        # Same pace as the pen sent them.
+        start, t_first = time.monotonic(), frames[0][0]
+        for t, f in frames:
+            time.sleep(max(0.0, (t - t_first) - (time.monotonic() - start)))
+            self.send(f)
+        time.sleep(max(0.0, getattr(self, "tap", 0.15) - (time.monotonic() - start)))
+        self.state = "down"
+
     def touch_down(self, tap=False):
         # Start the stroke where the tip landed, then jump to where it is.
         x, y = self.val.get(ABS_X, self.x0), self.val.get(ABS_Y, self.y0)
@@ -197,9 +213,11 @@ class Pen:
         self.send([(EV_ABS, ABS_X, self.x0), (EV_ABS, ABS_Y, self.y0),
                    (EV_ABS, ABS_PRESSURE, p), (EV_KEY, BTN_TOUCH, 1)])
         if tap:
+            # Qt Quick under Hyprland (Omarchy's shell, dock and menus) drops a
+            # 60 ms tablet tap: the tip stays down TAP_MS in all.
             time.sleep(0.04)
             self.send([(EV_ABS, ABS_PRESSURE, p - 1)])
-            time.sleep(0.02)
+            time.sleep(max(0.02, getattr(self, "tap", 0.15) - 0.04))
         if (x, y) != (self.x0, self.y0):
             self.send([(EV_ABS, ABS_X, x), (EV_ABS, ABS_Y, y)])
         self.state = "down"
@@ -245,7 +263,7 @@ class Pen:
         if keys.get(BTN_TOOL_PEN) == 0 or keys.get(BTN_TOUCH) == 0:
             # Lift (or out of range): a quick tap becomes a click now.
             if self.state == "pending" and keys.get(BTN_TOOL_PEN) != 0:
-                self.touch_down(tap=True)
+                self.replay_tap()
             if self.state == "held":
                 events = [e for e in events if not (e[0] == EV_KEY and e[1] == BTN_TOUCH)]
             self.state = "up"
@@ -253,9 +271,11 @@ class Pen:
             return
         if keys.get(BTN_TOUCH) == 1 and self.hold > 0 and self.state == "up":
             self.state, self.t0 = "pending", time.monotonic()
+            self.buf = []
             self.pmax = self.val.get(ABS_PRESSURE, 0)
             self.x0, self.y0 = self.val.get(ABS_X, 0), self.val.get(ABS_Y, 0)
         if self.state == "pending":
+            self.buf.append((time.monotonic(), events))
             dx = self.val.get(ABS_X, 0) - self.x0
             dy = self.val.get(ABS_Y, 0) - self.y0
             if dx * dx + dy * dy > self.move2:
@@ -315,6 +335,8 @@ class Pen:
 if __name__ == "__main__":
     c = conf()
     try:
-        Pen(sys.argv[1], c["HOLD_MS"], c["MOVE_MM"], c["CLICK"], c["PALM_MS"]).run()
+        pen = Pen(sys.argv[1], c["HOLD_MS"], c["MOVE_MM"], c["CLICK"], c["PALM_MS"])
+        pen.tap = max(c["TAP_MS"], 60) / 1000.0
+        pen.run()
     except OSError as e:  # the touch driver went away
         print("pen-longpress: %s" % e, file=sys.stderr)
