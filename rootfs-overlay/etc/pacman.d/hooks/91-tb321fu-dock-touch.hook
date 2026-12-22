@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy
+
+[Action]
+Description = Making the TB321FU touch copy of Omarchy's dock (tb321fu.dock)...
+When = PostTransaction
+Exec = /usr/local/libexec/tb321fu/dock-touch

@@ -1,0 +1,194 @@
+#!/usr/bin/python3 -I
+# Makes tb321fu.dock: a clone of Omarchy's dock plugin (omarchy.dock, its app
+# grid included) whose app grid suits a touch screen. In Omarchy's grid every
+# press that moves a few pixels drags the icon and the grid never scrolls
+# (preventStealing), which a finger always does. In the clone:
+#   - a tap opens the app; a drag scrolls the grid;
+#   - press and hold, then move: drags the icon (pin it to the dock);
+#   - press and hold, then lift: the icon's menu (as a right click).
+# Usage: dock-touch [SOURCE_DIR TARGET_DIR]
+#   SOURCE_DIR  default /usr/share/omarchy/shell/plugins/dock
+#   TARGET_DIR  default /usr/local/share/tb321fu/omarchy-plugins/tb321fu.dock
+#               (replaced; tb321fu-omarchy-dock copies it into each user's
+#               ~/.config/omarchy/plugins at login)
+# Run by the pacman hook 91-tb321fu-dock-touch on every omarchy upgrade. If
+# Omarchy's grid changed so the patch no longer applies, TARGET_DIR is
+# removed and the user goes back to Omarchy's own dock.
+import json, os, shutil, sys
+
+src = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/omarchy/shell/plugins/dock"
+dst = sys.argv[2] if len(sys.argv) > 2 else "/usr/local/share/tb321fu/omarchy-plugins/tb321fu.dock"
+
+
+def fail(msg):
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.rmtree(dst, ignore_errors=True)
+    sys.exit("dock-touch: " + msg + "; " + dst + " removed, Omarchy's own dock stays")
+
+
+# Staged beside it under a dot name, which the shell's plugin scan skips (as
+# omarchy-plugin-clone's .clone.XXXXXX).
+tmp = os.path.join(os.path.dirname(os.path.abspath(dst)), "." + os.path.basename(dst) + ".tmp")
+os.makedirs(os.path.dirname(tmp), exist_ok=True)
+shutil.rmtree(tmp, ignore_errors=True)
+if not os.path.isfile(os.path.join(src, "AppGrid.qml")):
+    fail("no " + src + "/AppGrid.qml")
+shutil.copytree(src, tmp, symlinks=False)
+
+grid = os.path.join(tmp, "AppGrid.qml")
+s = open(grid).read()
+edits = [
+    ("""                // The grid would otherwise take a dragging press for a scroll.
+                preventStealing: true
+""", """                // TB321FU touch: the grid scrolls on a drag; an icon drags
+                // only after press and hold (then it keeps the press).
+                preventStealing: cell.held
+                pressAndHoldInterval: 450
+"""),
+    ("""                onPressed: function(event) {
+                  cell.moved = false
+                  cell.pressPoint = Qt.point(event.x, event.y)
+                }
+                onPositionChanged: function(event) {
+                  if (!(pressedButtons & Qt.LeftButton)) return
+""", """                onPressed: function(event) {
+                  cell.moved = false
+                  cell.held = false
+                  cell.pressPoint = Qt.point(event.x, event.y)
+                }
+                onPressAndHold: function(event) {
+                  if (event.button === Qt.LeftButton) cell.held = true
+                }
+                onPositionChanged: function(event) {
+                  if (!(pressedButtons & Qt.LeftButton) || !cell.held) return
+"""),
+    ("""                onCanceled: if (root.dragging) root.close()
+""", """                onCanceled: {
+                  cell.held = false
+                  if (root.dragging) root.close()
+                }
+"""),
+    ("""                onReleased: function(event) {
+                  if (root.dragging && event.button === Qt.LeftButton) root.dropDrag()
+                }""", """                onReleased: function(event) {
+                  if (root.dragging && event.button === Qt.LeftButton) root.dropDrag()
+                  else if (cell.held && !cell.moved && event.button === Qt.LeftButton) {
+                    root.selectedIndex = cell.index
+                    root.openMenu(cell.modelData, cell.mapToItem(panel.contentItem, event.x, event.y))
+                  }
+                  cell.held = false
+                }"""),
+]
+for old, new in edits:
+    if s.count(old) != 1:
+        fail("AppGrid.qml changed upstream, patch does not apply: " + old.strip().splitlines()[0])
+    s = s.replace(old, new)
+# A search field to tap: Omarchy's header only paints the filter, which a
+# hardware keyboard fills through the panel's key handler; a TextInput takes
+# focus on a tap, so the on-screen keyboard comes up and can type into it.
+edits = [
+    ("""          Text {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Style.spacing.controlPaddingX
+            anchors.rightMargin: Style.spacing.controlPaddingX
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.filterText || Commons.I18n.t("dock.searchApps")
+            color: Commons.Color.menu.text
+            opacity: root.filterText ? 1 : 0.58
+            font.family: Style.font.menuFamily
+            font.pixelSize: Style.font.heading
+            elide: Text.ElideRight
+          }
+""", """          Text {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Style.spacing.controlPaddingX
+            anchors.rightMargin: Style.spacing.controlPaddingX
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            visible: !root.filterText
+            text: Commons.I18n.t("dock.searchApps")
+            color: Commons.Color.menu.text
+            opacity: 0.58
+            font.family: Style.font.menuFamily
+            font.pixelSize: Style.font.heading
+            elide: Text.ElideRight
+          }
+
+          TextInput {
+            id: searchInput
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Style.spacing.controlPaddingX
+            anchors.rightMargin: Style.spacing.controlPaddingX
+            anchors.verticalCenter: parent.verticalCenter
+            color: Commons.Color.menu.text
+            selectionColor: Util.alpha(Commons.Color.menu.text, 0.3)
+            font.family: Style.font.menuFamily
+            font.pixelSize: Style.font.heading
+            clip: true
+            inputMethodHints: Qt.ImhNoPredictiveText
+            onTextEdited: root.setFilter(text)
+            Keys.onPressed: function(event) {
+              if (event.key === Qt.Key_Escape || event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                  || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                if (event.key === Qt.Key_Escape && !root.filterText) root.close()
+                else if (event.key === Qt.Key_Escape) root.setFilter("")
+                else if (event.key === Qt.Key_Up) root.select(-root.columns)
+                else if (event.key === Qt.Key_Down) root.select(root.columns)
+                else root.launch(root.selectedIndex)
+                event.accepted = true
+              }
+            }
+          }
+"""),
+    ("""  property string filterText: ""
+""", """  property string filterText: ""
+  // TB321FU touch: the search field follows the filter however it changes.
+  onFilterTextChanged: if (searchInput.text !== filterText) searchInput.text = filterText
+"""),
+]
+for old, new in edits:
+    if s.count(old) != 1:
+        fail("AppGrid.qml changed upstream, patch does not apply: " + old.strip().splitlines()[0])
+    s = s.replace(old, new)
+
+# The delegate keeps moved/pressPoint; add held beside them.
+anchor = "property bool moved: false\n"
+if s.count(anchor) != 1:
+    fail("no 'property bool moved: false' in AppGrid.qml")
+s = s.replace(anchor, anchor + "              property bool held: false\n")
+open(grid, "w").write(s)
+
+# The app list: the shell lends its app library to built-in plugins only
+# (a local plugin gets it only as a menu), so the clone keeps one of its own.
+dock = os.path.join(tmp, "Dock.qml")
+s = open(dock).read()
+for old, new in [
+    ("""import qs.Commons
+""", """import qs.Commons
+import qs.services
+"""),
+    ("""  readonly property var appLibrary: shell ? shell.appLibrary : null
+""", """  readonly property var appLibrary: shell && shell.appLibrary ? shell.appLibrary : ownAppLibrary
+  AppLibrary { id: ownAppLibrary; shell: root.shell }
+"""),
+]:
+    if s.count(old) != 1:
+        fail("Dock.qml changed upstream, patch does not apply: " + old.strip())
+    s = s.replace(old, new)
+open(dock, "w").write(s)
+
+m = os.path.join(tmp, "manifest.json")
+d = json.load(open(m))
+d.update(id="tb321fu.dock", name="Dock (touch)",
+         description="Omarchy's dock with an app grid for touch screens (TB321FU)")
+d["omarchy"] = {**(d.get("omarchy") if isinstance(d.get("omarchy"), dict) else {}), "clonedFrom": "omarchy.dock"}
+d["omarchy"].pop("clonePaths", None)
+json.dump(d, open(m, "w"), indent=2)
+
+shutil.rmtree(dst, ignore_errors=True)
+os.replace(tmp, dst)
+print("dock-touch: " + dst)

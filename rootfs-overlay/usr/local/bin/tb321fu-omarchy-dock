@@ -1,0 +1,56 @@
+#!/bin/bash
+# Puts the touch copy of Omarchy's dock (tb321fu.dock, made by
+# /usr/local/libexec/tb321fu/dock-touch) in ~/.config/omarchy/plugins and
+# switches the shell to it once. Started from ~/.config/hypr/tablet.lua.
+#   - copy missing or out of date: copied (an update restarts the shell,
+#     which keeps the QML it loaded);
+#   - first time: enabled, which turns omarchy.dock off (undo it with
+#     omarchy plugin disable tb321fu.dock);
+#   - no system copy (Omarchy's grid changed and the patch no longer applies):
+#     the user's copy goes and Omarchy's own dock comes back.
+set -u
+sys=/usr/local/share/tb321fu/omarchy-plugins/tb321fu.dock
+dir=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins
+own=$dir/tb321fu.dock
+marker=${XDG_STATE_HOME:-$HOME/.local/state}/tb321fu/dock-touch-enabled
+
+# The shell answers once it is up; Omarchy's first run writes shell.json.
+shell_up() {
+    for _ in $(seq 120); do
+        omarchy-done check first-run-user 2>/dev/null &&
+            omarchy-shell shell rescanPlugins >/dev/null 2>&1 && return 0
+        sleep 5
+    done
+    return 1
+}
+
+if [ ! -d "$sys" ]; then
+    [ -d "$own" ] || exit 0
+    rm -rf "$own"
+    shell_up || exit 0
+    omarchy-plugin-disable tb321fu.dock >/dev/null 2>&1
+    omarchy-plugin-enable omarchy.dock >/dev/null 2>&1
+    rm -f "$marker"
+    echo "tb321fu.dock removed, Omarchy's dock back"
+    exit 0
+fi
+
+updated=0
+if ! diff -rq "$sys" "$own" >/dev/null 2>&1; then
+    [ -d "$own" ] && updated=1
+    mkdir -p "$dir"
+    # A dot name, which the shell's plugin scan skips, until it is whole.
+    rm -rf "$dir/.tb321fu.dock.new"
+    cp -a "$sys" "$dir/.tb321fu.dock.new" && rm -rf "$own" &&
+        mv "$dir/.tb321fu.dock.new" "$own" || exit 1
+fi
+
+if [ ! -e "$marker" ]; then
+    shell_up || exit 0
+    omarchy-plugin-enable tb321fu.dock >/dev/null || exit 1
+    mkdir -p "${marker%/*}"
+    touch "$marker"
+    echo "tb321fu.dock enabled"
+elif [ "$updated" = 1 ]; then
+    shell_up && omarchy-restart-shell >/dev/null 2>&1
+fi

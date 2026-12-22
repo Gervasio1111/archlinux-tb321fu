@@ -195,6 +195,15 @@ if command -v Hyprland >/dev/null 2>&1; then
                 ok "fcitx variables cleared (no fcitx5)" || err "QT_IM_MODULE=fcitx with no fcitx5 installed"
         fi
         grep -q 'exec_cmd("linuxkeyboard")' "$conf/tablet.lua" 2>/dev/null || warn "the Omarchy session does not start linuxkeyboard"
+        dock=/usr/local/share/tb321fu/omarchy-plugins/tb321fu.dock
+        if [ -f "$dock/manifest.json" ] && grep -q '"tb321fu.dock"' "$dock/manifest.json" &&
+           grep -q 'preventStealing: cell.held' "$dock/AppGrid.qml" && grep -q 'TextInput' "$dock/AppGrid.qml"; then
+            ok "touch dock tb321fu.dock made"
+        else
+            warn "no touch dock (dock-touch failed?): the app grid is Omarchy's, mouse-only"
+        fi
+        grep -q 'exec_cmd("tb321fu-omarchy-dock")' "$conf/tablet.lua" 2>/dev/null ||
+            warn "the Omarchy session does not start tb321fu-omarchy-dock"
         if command -v luac >/dev/null 2>&1; then
             for f in "$conf"/*.lua; do luac -p "$f" || err "$f has a Lua syntax error"; done
         fi

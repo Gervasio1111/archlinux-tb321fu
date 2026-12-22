@@ -6,3 +6,7 @@ From armada-tb321fu system_files (usr/libexec/tb321fu), unchanged except paths:
                         slot after 7 unconfirmed boots
   firewall-setup        (ours) first boot: Omarchy's ufw rules, SSH only from
                         private networks, LocalSend; ufw left off if it fails
+  dock-touch            (ours) makes tb321fu.dock, Omarchy's dock with an app
+                        grid for touch (tap opens, drag scrolls, hold for the
+                        menu or to drag, a search field to tap); pacman hook
+                        91-tb321fu-dock-touch, tb321fu-omarchy-dock at login

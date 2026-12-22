@@ -259,6 +259,11 @@ if [ -n "$OVERLAY_DIR" ]; then
   if [ -x "$rootfs_dir/usr/local/bin/tb321fu-omarchy-skel" ]; then
     alarm_run "$rootfs_dir" /usr/local/bin/tb321fu-omarchy-skel
   fi
+  # The touch copy of Omarchy's dock; the pacman hook redoes it on upgrades.
+  if [ -x "$rootfs_dir/usr/local/libexec/tb321fu/dock-touch" ]; then
+    alarm_run "$rootfs_dir" /usr/local/libexec/tb321fu/dock-touch ||
+      ci_log "WARNING: dock-touch failed, the image keeps Omarchy's own dock"
+  fi
   # The user was made from ALARM's account before the packages and the
   # overlay filled /etc/skel (Omarchy's config included): give them all of it.
   if [ -d "$rootfs_dir/etc/skel" ]; then
